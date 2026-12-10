@@ -1,0 +1,306 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STAFF
+  HOD
+  DEAN
+  ADMIN
+}
+
+enum PosterStatus {
+  DRAFT
+  SAVED
+  ARCHIVED
+}
+
+enum AssetType {
+  STUDENT_PHOTO
+  STAFF_PHOTO
+  GROUP_PHOTO
+  COLLEGE_LOGO
+  DEPARTMENT_LOGO
+  COMPANY_LOGO
+  SIGNATURE
+  BACKGROUND
+  GRAPHIC
+  TEMPLATE_PREVIEW
+  OTHER
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         UserRole @default(STAFF)
+  isActive     Boolean  @default(true)
+  schoolId     String?
+  departmentId String?
+  lastLoginAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  school         School?         @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  department     Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  posters        Poster[]
+  posterVersions PosterVersion[]
+  uploadedAssets UploadedAsset[]
+  templates      PosterTemplate[]
+
+  @@index([role])
+  @@index([isActive])
+  @@index([schoolId])
+  @@index([departmentId])
+}
+
+model School {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  code        String?  @unique
+  description String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  departments   Department[]
+  users         User[]
+  posters       Poster[]
+  designHistory DesignHistory[]
+
+  @@index([isActive, sortOrder])
+}
+
+model Department {
+  id          String   @id @default(cuid())
+  name        String
+  code        String?
+  description String?
+  logoUrl     String?
+  schoolId    String
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  school        School          @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  users         User[]
+  posters       Poster[]
+  designHistory DesignHistory[]
+
+  @@unique([schoolId, name])
+  @@index([schoolId, isActive])
+}
+
+model AudienceCategory {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String   @unique
+  description String
+  icon        String   @default("Users")
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  purposes  PosterPurpose[]
+  posters   Poster[]
+  templates PosterTemplate[]
+
+  @@index([isActive, sortOrder])
+}
+
+model PosterPurpose {
+  id                 String   @id @default(cuid())
+  slug               String
+  name               String
+  description        String?
+  audienceCategoryId String
+  fieldsConfig       Json     @default("[]")
+  isActive           Boolean  @default(true)
+  sortOrder          Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  audienceCategory AudienceCategory @relation(fields: [audienceCategoryId], references: [id], onDelete: Restrict)
+  posters          Poster[]
+  templates        PosterTemplate[]
+
+  @@unique([audienceCategoryId, slug])
+  @@index([audienceCategoryId, isActive, sortOrder])
+}
+
+model PosterTemplate {
+  id                 String   @id @default(cuid())
+  name               String
+  description        String?
+  category           String
+  audienceCategoryId String?
+  purposeId          String?
+  dimensions         Json
+  designStyle        String   @default("Modern")
+  colorPalette       Json
+  layoutStructure    Json
+  canvasJson         Json
+  previewUrl         String?
+  isActive           Boolean  @default(true)
+  usageCount         Int      @default(0)
+  createdById        String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  audienceCategory AudienceCategory? @relation(fields: [audienceCategoryId], references: [id], onDelete: SetNull)
+  purpose          PosterPurpose?    @relation(fields: [purposeId], references: [id], onDelete: SetNull)
+  createdBy        User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  posters          Poster[]
+  designHistory    DesignHistory[]
+
+  @@index([isActive, category])
+  @@index([audienceCategoryId, purposeId])
+  @@index([usageCount])
+}
+
+model Poster {
+  id                 String       @id @default(cuid())
+  title              String
+  status             PosterStatus @default(DRAFT)
+  ownerId            String
+  schoolId           String
+  departmentId       String
+  audienceCategoryId String
+  purposeId          String
+  templateId         String?
+  detailsData        Json         @default("{}")
+  designPreferences  Json         @default("{}")
+  dimensions         Json
+  canvasJson         Json
+  thumbnailUrl       String?
+  aiProvider         String?
+  assetReferences    Json         @default("[]")
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  owner            User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  school           School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  department       Department       @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  audienceCategory AudienceCategory @relation(fields: [audienceCategoryId], references: [id], onDelete: Restrict)
+  purpose          PosterPurpose    @relation(fields: [purposeId], references: [id], onDelete: Restrict)
+  template         PosterTemplate?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  versions         PosterVersion[]
+  uploadedAssets   UploadedAsset[]
+  designHistory    DesignHistory[]
+
+  @@index([ownerId, updatedAt])
+  @@index([schoolId, departmentId])
+  @@index([audienceCategoryId, purposeId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model PosterVersion {
+  id                String   @id @default(cuid())
+  posterId          String
+  versionNumber     Int
+  label             String?
+  canvasJson        Json
+  designPreferences Json     @default("{}")
+  thumbnailUrl      String?
+  changeSummary     String?
+  createdById       String
+  createdAt         DateTime @default(now())
+
+  poster    Poster @relation(fields: [posterId], references: [id], onDelete: Cascade)
+  createdBy User   @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([posterId, versionNumber])
+  @@index([posterId, createdAt])
+}
+
+model UploadedAsset {
+  id                 String    @id @default(cuid())
+  ownerId            String
+  posterId           String?
+  assetType          AssetType @default(OTHER)
+  fileName           String
+  mimeType           String
+  fileSize           Int
+  width              Int?
+  height             Int?
+  cloudinaryPublicId String
+  url                String
+  secureUrl          String
+  isReusableBranding Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+
+  owner  User    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  poster Poster? @relation(fields: [posterId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, createdAt])
+  @@index([posterId])
+  @@index([assetType])
+  @@index([isReusableBranding])
+}
+
+model BrandingConfiguration {
+  id                 String   @id @default(cuid())
+  institutionName    String   @default("RIXA Group of Institutions")
+  collegeHeader      String   @default("RIXA Group of Institutions")
+  collegeFooter      String   @default("Empowering Excellence • www.rixa.edu")
+  officialLogoUrl    String?
+  secondaryLogoUrl   String?
+  primaryColor       String   @default("#159BD0")
+  secondaryColor     String   @default("#F36C21")
+  accentColor        String   @default("#8DBB2B")
+  contactEmail       String?
+  contactPhone       String?
+  website            String?
+  address            String?
+  defaultFontHeading String   @default("Plus Jakarta Sans")
+  defaultFontBody    String   @default("Inter")
+  reusableAssets     Json     @default("[]")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model DesignHistory {
+  id              String   @id @default(cuid())
+  posterId        String?
+  schoolId        String
+  departmentId    String
+  audienceSlug    String
+  purposeSlug     String
+  templateId      String?
+  layoutArchetype String
+  colorPalette    Json
+  typographyCombo Json
+  imagePlacement  String
+  backgroundStyle String
+  decorativeStyle String
+  variationScore  Float    @default(1.0)
+  aiProvider      String?
+  createdAt       DateTime @default(now())
+
+  poster     Poster?         @relation(fields: [posterId], references: [id], onDelete: SetNull)
+  school     School          @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  department Department      @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  template   PosterTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@index([audienceSlug, purposeSlug, createdAt])
+  @@index([schoolId, departmentId, createdAt])
+}
+
+model SystemConfiguration {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       Json
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

@@ -1,0 +1,114 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import prisma from '@/lib/prisma';
+import { requireApiAuth } from '@/lib/auth-guards';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { editPosterWithAi } from '@/lib/ai/poster-generator';
+import { applyAiPatchToFabricJson } from '@/lib/poster/fabric-converter';
+
+const editRequestSchema = z.object({
+  posterId: z.string().min(1),
+  instruction: z.string().trim().min(3).max(800),
+  canvasJson: z.record(z.any()),
+  preferredProvider: z.enum(['gemini', 'openai']).optional().nullable(),
+});
+
+export async function POST(request) {
+  const { user, errorResponse } = await requireApiAuth();
+  if (errorResponse) return errorResponse;
+
+  const rl = checkRateLimit({ key: `ai-edit:${user.id}`, limit: 25, windowMs: 60_000 });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Rate limit exceeded. Retry in ${rl.retryAfterSec}s.` },
+      { status: 429 }
+    );
+  }
+
+  try {
+    const body = await request.json();
+    const parsed = editRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'Invalid AI edit instruction.' },
+        { status: 400 }
+      );
+    }
+
+    const poster = await prisma.poster.findUnique({
+      where: { id: parsed.data.posterId },
+      select: { id: true, ownerId: true, dimensions: true },
+    });
+    if (!poster) {
+      return NextResponse.json({ error: 'Poster not found.' }, { status: 404 });
+    }
+    if (poster.ownerId !== user.id && user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+    }
+
+    const branding = await prisma.brandingConfiguration.findFirst();
+    const currentCanvas = parsed.data.canvasJson;
+    const objects = Array.isArray(currentCanvas.objects) ? currentCanvas.objects : [];
+
+    // Summarize existing elements cleanly without sending large image payloads
+    const canvasSummary = {
+      backgroundColor: currentCanvas.background || '#FFFFFF',
+      elements: objects.map((obj, idx) => ({
+        id: obj.rixaId || `obj_${idx}`,
+        role: obj.rixaRole || 'element',
+        type: obj.type,
+        left: Math.round(obj.left || 0),
+        top: Math.round(obj.top || 0),
+        width: Math.round((obj.width || 0) * (obj.scaleX || 1)),
+        height: Math.round((obj.height || 0) * (obj.scaleY || 1)),
+        angle: Math.round(obj.angle || 0),
+        opacity: obj.opacity ?? 1,
+        fill: obj.fill || null,
+        stroke: obj.stroke || null,
+        text: obj.text ? String(obj.text).slice(0, 220) : undefined,
+        fontFamily: obj.fontFamily || undefined,
+        fontSize: obj.fontSize || undefined,
+        fontWeight: obj.fontWeight || undefined,
+        textAlign: obj.textAlign || undefined,
+      })),
+    };
+
+    // Ensure every canvas object has rixaId before patching
+    const normalizedCanvas = {
+      ...currentCanvas,
+      objects: objects.map((obj, idx) => ({
+        ...obj,
+        rixaId: obj.rixaId || `obj_${idx}`,
+      })),
+    };
+
+    const result = await editPosterWithAi({
+      instruction: parsed.data.instruction,
+      canvasSummary,
+      dimensions: {
+        width: currentCanvas.width || poster.dimensions?.width || 794,
+        height: currentCanvas.height || poster.dimensions?.height || 1123,
+      },
+      branding,
+      preferredProvider: parsed.data.preferredProvider || null,
+    });
+
+    const updatedCanvasJson = applyAiPatchToFabricJson(normalizedCanvas, result.patch);
+
+    return NextResponse.json({
+      canvasJson: updatedCanvasJson,
+      summary: result.patch.summary,
+      provider: result.provider,
+      model: result.model,
+      fallbackUsed: result.fallbackUsed,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error: err.message || 'AI edit request failed. Your poster remains unchanged.',
+        details: err?.details || null,
+      },
+      { status: err?.code === 'NO_AI_PROVIDERS_CONFIGURED' ? 503 : 500 }
+    );
+  }
+}

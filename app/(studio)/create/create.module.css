@@ -1,0 +1,253 @@
+.wizardShell {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.title {
+  margin: 0 0 4px 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background: linear-gradient(90deg, #0D2D4E 0%, #159BD0 65%, #F36C21 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.stepperWrap {
+  margin-bottom: 22px;
+  padding: 14px;
+  background: var(--grad-surface);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.progressTrack {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #159BD0 0%, #F36C21 55%, #8DBB2B 100%);
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stepBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: all var(--transition);
+}
+
+.stepBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.stepBtnActive {
+  background: linear-gradient(135deg, rgba(21, 155, 208, 0.16), rgba(243, 108, 33, 0.08));
+  border-color: rgba(21, 155, 208, 0.45);
+  box-shadow: 0 4px 12px rgba(21, 155, 208, 0.12);
+}
+
+.stepBtnDone {
+  background: linear-gradient(135deg, rgba(141, 187, 43, 0.16), rgba(21, 155, 208, 0.06));
+  border-color: rgba(141, 187, 43, 0.35);
+}
+
+.stepNum {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.stepBtnActive .stepNum {
+  color: var(--rixa-blue);
+}
+
+.stepBtnDone .stepNum {
+  color: #537412;
+}
+
+.stepLabel {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.stageCard {
+  position: relative;
+  overflow: hidden;
+  background: var(--grad-surface);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  padding: 28px;
+  box-shadow: var(--shadow-md);
+}
+
+.stageAccent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #159BD0 0%, #F36C21 55%, #8DBB2B 100%);
+}
+
+.stageTitle {
+  margin: 0 0 6px 0;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.stageDesc {
+  margin: 0 0 22px 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.optionGrid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.optionGrid4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.optionGrid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.selectCard {
+  padding: 18px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-color);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98) 0%, rgba(242, 248, 255, 0.88) 100%);
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow-xs);
+  transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+}
+
+.selectCard:hover {
+  border-color: var(--rixa-blue);
+  background: linear-gradient(160deg, #FFFFFF 0%, #E7F5FC 100%);
+  box-shadow: var(--shadow-md);
+}
+
+.selectCardActive {
+  border-color: var(--rixa-blue);
+  background: linear-gradient(155deg, #E3F4FC 0%, #FFF4EC 100%);
+  box-shadow: 0 0 0 3px rgba(21, 155, 208, 0.18), var(--shadow-sm);
+}
+
+.assetGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.assetSlot {
+  border: 1.5px dashed rgba(21, 155, 208, 0.35);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  background: rgba(244, 249, 255, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.uploadedThumb {
+  height: 110px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-white);
+  border: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 6px;
+}
+
+.footerNav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-color);
+}
+
+.summaryStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 960px) {
+  .stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .optionGrid4,
+  .optionGrid3,
+  .assetGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .optionGrid4,
+  .optionGrid3,
+  .optionGrid2,
+  .assetGrid {
+    grid-template-columns: 1fr;
+  }
+  .stageCard {
+    padding: 20px;
+  }
+}
