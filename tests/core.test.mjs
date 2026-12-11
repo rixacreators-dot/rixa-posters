@@ -8,6 +8,7 @@ import {
 } from '../lib/poster/fabric-converter.js';
 import { sanitizeSvgContent } from '../lib/cloudinary.js';
 import { resolveDimensions } from '../lib/poster/dimensions.js';
+import { composePoster } from '../lib/poster/composer/index.js';
 
 test('resolveDimensions defaults to A4 Portrait and clamps custom dimensions', () => {
   const def = resolveDimensions({});
@@ -134,4 +135,58 @@ test('sanitizeSvgContent strips scripts and event handlers from SVG uploads', ()
   assert.equal(clean.includes('<script'), false);
   assert.equal(clean.includes('onload='), false);
   assert.equal(clean.includes('<rect'), true);
+});
+
+const composerBase = {
+  branding: { institutionName: 'RIXA Group of Institutions', website: 'www.rixa.edu', address: 'Rixa Campus' },
+  school: { name: 'School of Quantum Science' },
+  department: { name: 'Computer Science' },
+  assets: [],
+};
+
+function allText(json) {
+  return json.objects.filter((o) => o.type === 'Textbox').map((o) => o.text).join('\n');
+}
+
+for (const dims of [{ width: 794, height: 1123 }, { width: 864, height: 1080 }, { width: 900, height: 900 }]) {
+  test(`composer placement ${dims.width}x${dims.height}: exact text, in-bounds, rich`, () => {
+    const json = composePoster({
+      ...composerBase,
+      purpose: { slug: 'placement-achievement', name: 'Placement' },
+      details: { studentName: 'Subha', companyName: 'Google', designation: 'Software Engineer', package: '20 LPA' },
+      dimensions: dims,
+    });
+    const text = allText(json).toUpperCase();
+    for (const t of ['SUBHA', 'GOOGLE', 'SOFTWARE ENGINEER', '20 LPA', 'CONGRATULATIONS']) assert.ok(text.includes(t), t);
+    assert.ok(json.objects.length > 40);
+    for (const o of json.objects.filter((x) => x.type === 'Textbox')) {
+      assert.ok(o.left >= 0 && o.left + o.width <= dims.width + 1, `${o.text} horizontal`);
+      assert.ok(o.top >= 0 && o.top < dims.height, `${o.text} vertical`);
+    }
+  });
+}
+
+test('composer handles long names, missing optional fields and event/generic recipes', () => {
+  const long = composePoster({
+    ...composerBase,
+    purpose: { slug: 'placement-achievement', name: 'Placement' },
+    details: { studentName: 'Venkatachalapathy Subramaniam Ramanathan', companyName: 'Tata Consultancy Services Limited Digital' },
+    dimensions: { width: 794, height: 1123 },
+  });
+  assert.ok(allText(long).includes('Venkatachalapathy'.toUpperCase()));
+  assert.ok(!allText(long).includes('PACKAGE'));
+  const ev = composePoster({
+    ...composerBase,
+    purpose: { slug: 'event-announcement', name: 'Event' },
+    details: { eventName: 'Bharatiya Bhasha Utsav 2026', date: '11th December, 2026', coordinator: 'Mr. Rm. Chockalingam' },
+    dimensions: { width: 794, height: 1123 },
+  });
+  assert.ok(allText(ev).includes('11th December, 2026'));
+  const gen = composePoster({
+    ...composerBase,
+    purpose: { slug: 'competition-winner', name: 'Competition Winner' },
+    details: { studentName: 'Aarav Sharma', competitionName: 'Smart India Hackathon' },
+    dimensions: { width: 794, height: 1123 },
+  });
+  assert.ok(allText(gen).includes('Smart India Hackathon'));
 });

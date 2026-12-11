@@ -4,6 +4,9 @@
  * Renders a crisp miniature visual preview from a saved raster thumbnailUrl
  * or directly from editable Fabric.js canvasJson objects.
  */
+// Fabric fills can be gradient objects; SVG preview falls back to the first stop colour.
+const fillOf = (f, fb) => (typeof f === 'string' ? f : f?.colorStops?.[0]?.color || fb);
+
 export default function PosterThumbnail({ canvasJson, thumbnailUrl, dimensions, alt = 'Poster preview' }) {
   if (thumbnailUrl) {
     return (
@@ -24,7 +27,7 @@ export default function PosterThumbnail({ canvasJson, thumbnailUrl, dimensions, 
 
   const width = Number(canvasJson?.width || dimensions?.width || 794);
   const height = Number(canvasJson?.height || dimensions?.height || 1123);
-  const bg = canvasJson?.background || '#FFFFFF';
+  const bg = fillOf(canvasJson?.background, '#FFFFFF');
   const objects = Array.isArray(canvasJson?.objects) ? canvasJson.objects : [];
 
   return (
@@ -56,7 +59,7 @@ export default function PosterThumbnail({ canvasJson, thumbnailUrl, dimensions, 
               height={(Number(obj.height) || 60) * (Number(obj.scaleY) || 1)}
               rx={obj.rx || 0}
               ry={obj.ry || obj.rx || 0}
-              fill={obj.fill || 'transparent'}
+              fill={fillOf(obj.fill, 'transparent')}
               stroke={obj.stroke || 'none'}
               strokeWidth={obj.strokeWidth || 0}
               opacity={opacity}
@@ -72,7 +75,7 @@ export default function PosterThumbnail({ canvasJson, thumbnailUrl, dimensions, 
               cx={x + r}
               cy={y + r}
               r={r}
-              fill={obj.fill || '#159BD0'}
+              fill={fillOf(obj.fill, '#159BD0')}
               stroke={obj.stroke || 'none'}
               strokeWidth={obj.strokeWidth || 0}
               opacity={opacity}
@@ -98,7 +101,7 @@ export default function PosterThumbnail({ canvasJson, thumbnailUrl, dimensions, 
               key={idx}
               x={tx}
               y={y + fontSize}
-              fill={obj.fill || '#20242A'}
+              fill={fillOf(obj.fill, '#20242A')}
               fontSize={fontSize}
               fontWeight={obj.fontWeight || '600'}
               textAnchor={textAnchor}
