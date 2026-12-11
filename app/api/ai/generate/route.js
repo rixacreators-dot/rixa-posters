@@ -4,7 +4,7 @@ import prisma from '@/lib/prisma';
 import { requireApiAuth } from '@/lib/auth-guards';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { resolveDimensions } from '@/lib/poster/dimensions';
-import { generatePosterDesign } from '@/lib/ai/poster-generator';
+import { generatePosterDesign, composeRichPoster } from '@/lib/ai/poster-generator';
 import { buildAssetUrlMap, designSpecToFabricJson } from '@/lib/poster/fabric-converter';
 
 const generateRequestSchema = z.object({
@@ -89,7 +89,7 @@ export async function POST(request) {
     }
 
     const dimensions = resolveDimensions(input.dimensions);
-    const generationResult = await generatePosterDesign({
+    const common = {
       school,
       department,
       audience,
@@ -99,22 +99,27 @@ export async function POST(request) {
       branding,
       dimensions,
       preferences: input.designPreferences,
-      previousInstructions: input.previousInstructions,
       regenerateSeed: input.regenerateSeed,
       preferredProvider: input.preferredProvider || null,
-    });
+    };
 
-    const assetUrlMap = buildAssetUrlMap({ assets, branding, department });
-    const canvasJson = designSpecToFabricJson({
-      design: generationResult.design,
-      dimensions,
-      assetUrlMap,
-    });
+    let generationResult;
+    let canvasJson;
+    if (process.env.POSTER_COMPOSER === 'legacy') {
+      const legacy = await generatePosterDesign({ ...common, previousInstructions: input.previousInstructions });
+      const assetUrlMap = buildAssetUrlMap({ assets, branding, department });
+      canvasJson = designSpecToFabricJson({ design: legacy.design, dimensions, assetUrlMap });
+      generationResult = { ...legacy, headline: legacy.design.metadata?.headline, summary: legacy.design.metadata?.summary };
+    } else {
+      const rich = await composeRichPoster(common);
+      canvasJson = rich.canvasJson;
+      generationResult = { ...rich, summary: 'Layered composer design with exact text, logos and photos' };
+    }
 
     const resolvedTitle =
       input.title && input.title.trim().length > 0
         ? input.title.trim()
-        : generationResult.design.metadata?.headline || `${purpose.name} - ${department.name}`;
+        : generationResult.headline || `${purpose.name} - ${department.name}`;
 
     const poster = await prisma.poster.create({
       data: {
@@ -171,8 +176,8 @@ export async function POST(request) {
           model: generationResult.model,
           fallbackUsed: generationResult.fallbackUsed,
           variationScore: generationResult.variationScore,
-          headline: generationResult.design.metadata?.headline,
-          summary: generationResult.design.metadata?.summary,
+          headline: generationResult.headline,
+          summary: generationResult.summary,
         },
       },
       { status: 201 }

@@ -49,7 +49,38 @@ const CUSTOM_FABRIC_PROPS = [
   'rixaTargetHeight',
   'rixaImageFit',
   'rixaClipShape',
+  'rixaBox',
 ];
+
+// Fits a composer-placed image into its target box (contain/cover) and applies an arch/circle/rounded clip.
+function fitImageToBox(img) {
+  const { x, y, w, h, fit, clip } = img.rixaBox;
+  const el = img.getElement?.();
+  const nw = el?.naturalWidth || el?.width || img.width;
+  const nh = el?.naturalHeight || el?.height || img.height;
+  if (!nw || !nh) return;
+  const scale = fit === 'contain' ? Math.min(w / nw, h / nh) : Math.max(w / nw, h / nh);
+  img.set({
+    width: nw,
+    height: nh,
+    scaleX: scale,
+    scaleY: scale,
+    left: x + (w - nw * scale) / 2,
+    top: y + (h - nh * scale) / 2,
+  });
+  let clipPath = null;
+  if (clip === 'circle') {
+    clipPath = new fabric.Circle({ radius: Math.min(w, h) / 2, left: x + (w - Math.min(w, h)) / 2, top: y + (h - Math.min(w, h)) / 2, absolutePositioned: true });
+  } else if (clip === 'rounded') {
+    clipPath = new fabric.Rect({ left: x, top: y, width: w, height: h, rx: 24, ry: 24, absolutePositioned: true });
+  } else if (clip === 'arch') {
+    const d = `M ${x} ${y + h} V ${y + w / 2} A ${w / 2} ${w / 2} 0 0 1 ${x + w} ${y + w / 2} V ${y + h} Z`;
+    clipPath = new fabric.Path(d, { left: x, top: y, absolutePositioned: true });
+  } else if (fit === 'cover') {
+    clipPath = new fabric.Rect({ left: x, top: y, width: w, height: h, absolutePositioned: true });
+  }
+  if (clipPath) img.set({ clipPath });
+}
 
 const POSTER_FONTS = [
   'Plus Jakarta Sans',
@@ -58,6 +89,7 @@ const POSTER_FONTS = [
   'Playfair Display',
   'Space Grotesk',
   'Poppins',
+  'Dancing Script',
   'Georgia',
   'Arial',
 ];
@@ -239,6 +271,15 @@ export default function PosterEditor({
       suppressHistoryRef.current = true;
       try {
         const bg = jsonObj.background || '#FFFFFF';
+        try {
+          await Promise.all(
+            ['800 24px Poppins', '700 16px Montserrat', '800 16px Montserrat', '700 24px "Dancing Script"'].map((f) =>
+              document.fonts.load(f, 'Aa')
+            )
+          );
+        } catch {
+          // fonts are best-effort; canvas falls back gracefully
+        }
         await canvas.loadFromJSON({
           ...jsonObj,
           background: bg,
@@ -249,6 +290,11 @@ export default function PosterEditor({
         // Normalize target dimensions for newly placed AI images
         for (const obj of canvas.getObjects()) {
           if (!obj.rixaId) obj.rixaId = makeId(obj.type || 'obj');
+          if (String(obj.type).toLowerCase() === 'image' && obj.rixaBox) {
+            fitImageToBox(obj);
+            delete obj.rixaBox;
+            continue;
+          }
           if (
             String(obj.type).toLowerCase() === 'image' &&
             obj.rixaTargetWidth &&
