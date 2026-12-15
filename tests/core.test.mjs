@@ -190,3 +190,37 @@ test('composer handles long names, missing optional fields and event/generic rec
   });
   assert.ok(allText(gen).includes('Smart India Hackathon'));
 });
+
+test('composer renders distinct style modes (Cinematic dark, Minimal, Creative, Landscape split)', () => {
+  const cinematic = composePoster({
+    ...composerBase,
+    purpose: { slug: 'placement-achievement', name: 'Placement' },
+    details: { studentName: 'Priya Nair', companyName: 'NVIDIA', designation: 'AI Engineer' },
+    dimensions: { width: 794, height: 1123 },
+    preferences: { style: 'Cinematic', colorDirection: 'auto' },
+  });
+  assert.equal(cinematic.meta.layoutVariant, 'cinematic_hero');
+  assert.equal(cinematic.background, '#071426');
+
+  const landscape = composePoster({
+    ...composerBase,
+    purpose: { slug: 'placement-achievement', name: 'Placement' },
+    details: { studentName: 'Karthik Rao', companyName: 'Amazon', designation: 'SDE' },
+    dimensions: { width: 1123, height: 794 },
+    preferences: { style: 'Corporate', colorDirection: 'Blue' },
+  });
+  assert.equal(landscape.meta.layoutVariant, 'editorial_split');
+  for (const o of landscape.objects.filter((x) => x.type === 'Textbox')) {
+    assert.ok(o.left >= 0 && o.left + o.width <= 1124, `${o.text} horizontal bounds`);
+    assert.ok(o.top >= 0 && o.top < 794, `${o.text} vertical bounds`);
+  }
+
+  const minimal = composePoster({
+    ...composerBase,
+    purpose: { slug: 'official-notice', name: 'Official Notice' },
+    details: { mainHeading: 'Winter Hackathon Registration', supportingContent: 'Open to all branches' },
+    dimensions: { width: 794, height: 1123 },
+    preferences: { style: 'Minimal', colorDirection: 'auto' },
+  });
+  assert.equal(minimal.meta.layoutVariant, 'swiss_minimal');
+});

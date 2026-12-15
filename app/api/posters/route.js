@@ -51,7 +51,15 @@ export async function GET(request) {
       prisma.poster.count({ where }),
       prisma.poster.findMany({
         where,
-        include: {
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          thumbnailUrl: true,
+          dimensions: true,
+          canvasJson: true,
+          createdAt: true,
+          updatedAt: true,
           school: { select: { id: true, name: true, code: true } },
           department: { select: { id: true, name: true, code: true } },
           audienceCategory: { select: { id: true, name: true, slug: true } },
@@ -65,8 +73,13 @@ export async function GET(request) {
       }),
     ]);
 
+    const slimmed = posters.map((p) => ({
+      ...p,
+      canvasJson: p.thumbnailUrl ? null : p.canvasJson,
+    }));
+
     return NextResponse.json({
-      posters,
+      posters: slimmed,
       pagination: {
         page,
         limit,

@@ -27,6 +27,7 @@ import {
   Maximize2,
   Palette,
   Redo2,
+  RefreshCw,
   Save,
   Shapes,
   Sparkles,
@@ -160,6 +161,7 @@ export default function PosterEditor({
   // AI Prompt-Based Editing
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
+  const [regenBusy, setRegenBusy] = useState(false);
 
   // Modals
   const [showPreview, setShowPreview] = useState(false);
@@ -272,11 +274,14 @@ export default function PosterEditor({
       try {
         const bg = jsonObj.background || '#FFFFFF';
         try {
-          await Promise.all(
-            ['800 24px Poppins', '700 16px Montserrat', '800 16px Montserrat', '700 24px "Dancing Script"'].map((f) =>
-              document.fonts.load(f, 'Aa')
-            )
-          );
+          await Promise.race([
+            Promise.all(
+              ['800 24px Poppins', '700 16px Montserrat', '800 16px Montserrat', '700 24px "Dancing Script"'].map((f) =>
+                document.fonts.load(f, 'Aa')
+              )
+            ),
+            new Promise((resolve) => setTimeout(resolve, 450)),
+          ]);
         } catch {
           // fonts are best-effort; canvas falls back gracefully
         }
@@ -753,6 +758,34 @@ export default function PosterEditor({
     setCanvasBg(hex);
     canvas.requestRenderAll();
     pushHistorySnapshot();
+  }
+
+  async function handleRegenerateVariation() {
+    if (regenBusy || aiBusy) return;
+    setRegenBusy(true);
+    setBanner({ type: '', text: '' });
+    try {
+      const res = await fetch(`/api/posters/${initialPoster.id}/regenerate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seed: Math.floor(Math.random() * 10000) }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setBanner({ type: 'error', text: data.error || 'Could not generate variation.' });
+        return;
+      }
+      await loadJsonIntoCanvas(data.canvasJson, false);
+      pushHistorySnapshot();
+      setBanner({
+        type: 'success',
+        text: `Generated fresh creative variation (${data.layoutVariant || 'styled'} via ${data.provider}).`,
+      });
+    } catch {
+      setBanner({ type: 'error', text: 'Network error while generating variation.' });
+    } finally {
+      setRegenBusy(false);
+    }
   }
 
   async function handleAiEditSubmit(e) {
@@ -1459,10 +1492,20 @@ export default function PosterEditor({
               />
               <button
                 type="submit"
-                disabled={aiBusy || !aiPrompt.trim()}
+                disabled={aiBusy || regenBusy || !aiPrompt.trim()}
                 className="rixa-btn rixa-btn-creative"
               >
                 {aiBusy ? 'Applying AI Edit...' : 'Apply AI Edit'}
+              </button>
+              <button
+                type="button"
+                disabled={aiBusy || regenBusy}
+                className="rixa-btn rixa-btn-secondary"
+                onClick={handleRegenerateVariation}
+                title="Generate a fresh creative layout variation using your poster details"
+              >
+                <RefreshCw size={15} />
+                {regenBusy ? 'Varying...' : 'New Variation'}
               </button>
             </div>
           </form>

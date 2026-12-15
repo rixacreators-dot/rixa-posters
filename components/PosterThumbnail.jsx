@@ -116,6 +116,22 @@ export default function PosterThumbnail({ canvasJson, thumbnailUrl, dimensions, 
           );
         }
 
+        if (type === 'path' && typeof obj.path === 'string') {
+          const sx = Number(obj.scaleX) || 1;
+          const sy = Number(obj.scaleY) || 1;
+          return (
+            <path
+              key={idx}
+              d={obj.path}
+              transform={sx !== 1 || sy !== 1 ? `translate(${x} ${y}) scale(${sx} ${sy})` : undefined}
+              fill={fillOf(obj.fill, 'none')}
+              stroke={obj.stroke || 'none'}
+              strokeWidth={obj.strokeWidth || 0}
+              opacity={opacity}
+            />
+          );
+        }
+
         if (type === 'image' && obj.src) {
           const w = Number(obj.rixaTargetWidth || obj.width || 180) * (Number(obj.scaleX) || 1);
           const h = Number(obj.rixaTargetHeight || obj.height || 180) * (Number(obj.scaleY) || 1);

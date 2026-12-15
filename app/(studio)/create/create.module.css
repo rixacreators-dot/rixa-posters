@@ -1,5 +1,5 @@
 .wizardShell {
-  max-width: 1100px;
+  max-width: 1180px;
   margin: 0 auto;
 }
 
@@ -9,7 +9,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 14px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .title {
@@ -28,8 +28,50 @@
   color: var(--text-secondary);
 }
 
+.quickBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  background: linear-gradient(90deg, rgba(21, 155, 208, 0.08), rgba(243, 108, 33, 0.07), rgba(141, 187, 43, 0.07));
+  border: 1px solid rgba(21, 155, 208, 0.22);
+  border-radius: var(--radius-md);
+}
+
+.quickLabel {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 4px;
+}
+
+.quickChip {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.quickChip:hover {
+  border-color: var(--rixa-blue);
+  color: var(--rixa-blue);
+  background: #FFFFFF;
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-xs);
+}
+
 .stepperWrap {
-  margin-bottom: 22px;
+  margin-bottom: 20px;
   padding: 14px;
   background: var(--grad-surface);
   backdrop-filter: blur(12px);
@@ -109,6 +151,13 @@
   color: var(--text-primary);
 }
 
+.stageSplit {
+  display: grid;
+  grid-template-columns: 1fr 290px;
+  gap: 20px;
+  align-items: start;
+}
+
 .stageCard {
   position: relative;
   overflow: hidden;
@@ -136,9 +185,36 @@
 }
 
 .stageDesc {
-  margin: 0 0 22px 0;
+  margin: 0 0 20px 0;
   font-size: 14px;
   color: var(--text-secondary);
+}
+
+.livePreviewCard {
+  position: sticky;
+  top: 84px;
+  background: var(--grad-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+  display: grid;
+  gap: 12px;
+}
+
+.previewPosterMock {
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 280px;
+  border: 1px solid rgba(15, 35, 58, 0.12);
+  box-shadow: 0 10px 24px rgba(15, 35, 58, 0.12);
+  position: relative;
+  overflow: hidden;
+  transition: all 260ms ease;
 }
 
 .optionGrid3 {
@@ -191,6 +267,12 @@
   gap: 14px;
 }
 
+.assetGridRecommended {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
 .assetSlot {
   border: 1.5px dashed rgba(21, 155, 208, 0.35);
   border-radius: var(--radius-md);
@@ -199,6 +281,11 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.assetSlotHighlight {
+  border-color: var(--rixa-blue);
+  background: linear-gradient(155deg, rgba(227, 244, 252, 0.65), rgba(255, 244, 236, 0.45));
 }
 
 .uploadedThumb {
@@ -229,6 +316,15 @@
   margin-bottom: 18px;
 }
 
+@media (max-width: 1080px) {
+  .stageSplit {
+    grid-template-columns: 1fr;
+  }
+  .livePreviewCard {
+    position: static;
+  }
+}
+
 @media (max-width: 960px) {
   .stepper {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -244,7 +340,8 @@
   .optionGrid4,
   .optionGrid3,
   .optionGrid2,
-  .assetGrid {
+  .assetGrid,
+  .assetGridRecommended {
     grid-template-columns: 1fr;
   }
   .stageCard {
