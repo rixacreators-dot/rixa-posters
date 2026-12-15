@@ -5,6 +5,8 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { composeRichPoster } from '@/lib/ai/poster-generator';
 import { resolveDimensions } from '@/lib/poster/dimensions';
 
+export const maxDuration = 60;
+
 export async function POST(request, { params }) {
   const { user, errorResponse } = await requireApiAuth();
   if (errorResponse) return errorResponse;

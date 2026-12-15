@@ -6,6 +6,8 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { editPosterWithAi } from '@/lib/ai/poster-generator';
 import { applyAiPatchToFabricJson } from '@/lib/poster/fabric-converter';
 
+export const maxDuration = 60;
+
 const editRequestSchema = z.object({
   posterId: z.string().min(1),
   instruction: z.string().trim().min(3).max(800),
@@ -50,27 +52,52 @@ export async function POST(request) {
     const currentCanvas = parsed.data.canvasJson;
     const objects = Array.isArray(currentCanvas.objects) ? currentCanvas.objects : [];
 
-    // Summarize existing elements cleanly without sending large image payloads
+    const summarizeFill = (fill) => {
+      if (!fill) return null;
+      if (typeof fill === 'string') return fill;
+      if (typeof fill === 'object' && Array.isArray(fill.colorStops)) {
+        return {
+          gradient: fill.colorStops.slice(0, 3).map((stop) => stop.color).filter(Boolean),
+        };
+      }
+      return null;
+    };
+
+    const isNoisyDecorativeElement = (obj) => {
+      const id = String(obj.rixaId || '');
+      const role = String(obj.rixaRole || '');
+      return (
+        /^decorative_(confetti|splash|skyline)/i.test(id) ||
+        /^icon_/i.test(id) ||
+        role === 'decorative_particle'
+      );
+    };
+
+    // Summarize key editable elements cleanly without sending large image/path payloads
     const canvasSummary = {
       backgroundColor: currentCanvas.background || '#FFFFFF',
-      elements: objects.map((obj, idx) => ({
-        id: obj.rixaId || `obj_${idx}`,
-        role: obj.rixaRole || 'element',
-        type: obj.type,
-        left: Math.round(obj.left || 0),
-        top: Math.round(obj.top || 0),
-        width: Math.round((obj.width || 0) * (obj.scaleX || 1)),
-        height: Math.round((obj.height || 0) * (obj.scaleY || 1)),
-        angle: Math.round(obj.angle || 0),
-        opacity: obj.opacity ?? 1,
-        fill: obj.fill || null,
-        stroke: obj.stroke || null,
-        text: obj.text ? String(obj.text).slice(0, 220) : undefined,
-        fontFamily: obj.fontFamily || undefined,
-        fontSize: obj.fontSize || undefined,
-        fontWeight: obj.fontWeight || undefined,
-        textAlign: obj.textAlign || undefined,
-      })),
+      elements: objects
+        .map((obj, idx) => ({ obj, idx }))
+        .filter(({ obj }) => !isNoisyDecorativeElement(obj))
+        .slice(0, 28)
+        .map(({ obj, idx }) => ({
+          id: obj.rixaId || `obj_${idx}`,
+          role: obj.rixaRole || 'element',
+          type: obj.type,
+          left: Math.round(obj.left || 0),
+          top: Math.round(obj.top || 0),
+          width: Math.round((obj.width || 0) * (obj.scaleX || 1)),
+          height: Math.round((obj.height || 0) * (obj.scaleY || 1)),
+          angle: Math.round(obj.angle || 0),
+          opacity: obj.opacity ?? 1,
+          fill: summarizeFill(obj.fill),
+          stroke: typeof obj.stroke === 'string' ? obj.stroke : null,
+          text: obj.text ? String(obj.text).slice(0, 220) : undefined,
+          fontFamily: obj.fontFamily || undefined,
+          fontSize: obj.fontSize || undefined,
+          fontWeight: obj.fontWeight || undefined,
+          textAlign: obj.textAlign || undefined,
+        })),
     };
 
     // Ensure every canvas object has rixaId before patching

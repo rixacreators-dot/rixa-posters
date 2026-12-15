@@ -7,6 +7,8 @@ import { resolveDimensions } from '@/lib/poster/dimensions';
 import { generatePosterDesign, composeRichPoster } from '@/lib/ai/poster-generator';
 import { buildAssetUrlMap, designSpecToFabricJson } from '@/lib/poster/fabric-converter';
 
+export const maxDuration = 60;
+
 const generateRequestSchema = z.object({
   title: z.string().trim().max(200).optional(),
   schoolId: z.string().min(1),
