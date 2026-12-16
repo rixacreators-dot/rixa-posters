@@ -11,6 +11,9 @@ import { resolveDimensions } from '../lib/poster/dimensions.js';
 import { composePoster } from '../lib/poster/composer/index.js';
 import { enrichPurposeFields } from '../lib/poster/purpose-fields.js';
 import { DEFAULT_RGU_HEADER_URL } from '../lib/poster/branding-defaults.js';
+import { enhanceImageBuffer } from '../lib/image/enhance.js';
+import { getAiProviderOrder, getEnvConfigurationStatus } from '../lib/env.js';
+import sharp from 'sharp';
 
 test('resolveDimensions defaults to A4 Portrait and clamps custom dimensions', () => {
   const def = resolveDimensions({});
@@ -293,4 +296,45 @@ test('enrichPurposeFields supplies Date, Time, Venue, Coordinator, and Convenor 
   assert.ok(keys.includes('coordinator'));
   assert.ok(keys.includes('convenor'));
   assert.equal(fields.find((f) => f.key === 'date').label, 'Date');
+});
+
+test('enhanceImageBuffer upscales low-res portrait RGBA PNG cleanly while preserving alpha transparency', async () => {
+  const smallRgba = await sharp({
+    create: {
+      width: 320,
+      height: 400,
+      channels: 4,
+      background: { r: 70, g: 90, b: 140, alpha: 0.75 },
+    },
+  })
+    .png()
+    .toBuffer();
+
+  const enhanced = await enhanceImageBuffer({
+    buffer: smallRgba,
+    mimeType: 'image/png',
+    preset: 'portrait',
+  });
+
+  assert.equal(enhanced.mimeType, 'image/png');
+  assert.equal(enhanced.statsSummary.alphaPreserved, true);
+  assert.equal(enhanced.statsSummary.upscaled, true);
+  assert.ok(enhanced.width >= 960);
+  const outMeta = await sharp(enhanced.buffer).metadata();
+  assert.equal(outMeta.hasAlpha, true);
+  assert.equal(outMeta.channels, 4);
+});
+
+test('OpenAI-first routing defaults and environment capability reporting', () => {
+  const prev = process.env.AI_PROVIDER_ORDER;
+  delete process.env.AI_PROVIDER_ORDER;
+  try {
+    const order = getAiProviderOrder();
+    assert.deepEqual(order, ['openai', 'gemini']);
+    const envStatus = getEnvConfigurationStatus();
+    assert.equal(envStatus.ai.openai.imageModel, 'gpt-image-2.5-flare');
+    assert.equal(envStatus.bgRemoval.neuralClientEnabled, true);
+  } finally {
+    if (prev !== undefined) process.env.AI_PROVIDER_ORDER = prev;
+  }
 });

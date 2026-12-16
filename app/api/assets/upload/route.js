@@ -7,6 +7,7 @@ import {
   uploadBufferToCloudinary,
   validateAndProcessUpload,
 } from '@/lib/cloudinary';
+import { enhanceImageBuffer } from '@/lib/image/enhance';
 
 const VALID_ASSET_TYPES = new Set([
   'STUDENT_PHOTO',
@@ -52,6 +53,7 @@ export async function POST(request) {
     const posterId = formData.get('posterId') ? String(formData.get('posterId')) : null;
     const isReusableBranding =
       formData.get('isReusableBranding') === 'true' && user.role === 'ADMIN';
+    const autoEnhance = formData.get('autoEnhance') === 'true';
 
     if (!file || typeof file.arrayBuffer !== 'function') {
       return NextResponse.json({ error: 'No valid file provided.' }, { status: 400 });
@@ -60,11 +62,29 @@ export async function POST(request) {
     const assetType = VALID_ASSET_TYPES.has(rawAssetType) ? rawAssetType : 'OTHER';
     const rawBuffer = Buffer.from(await file.arrayBuffer());
 
-    const processed = await validateAndProcessUpload({
+    let processed = await validateAndProcessUpload({
       buffer: rawBuffer,
       mimeType: file.type || 'application/octet-stream',
       fileName: file.name || 'upload',
     });
+
+    let enhancementMeta = null;
+    if (autoEnhance && processed.format !== 'svg') {
+      const enhanced = await enhanceImageBuffer({
+        buffer: processed.processedBuffer,
+        mimeType: processed.mimeType,
+        preset: /PHOTO/.test(assetType) ? 'portrait' : 'general',
+      });
+      processed = {
+        ...processed,
+        processedBuffer: enhanced.buffer,
+        mimeType: enhanced.mimeType,
+        width: enhanced.width,
+        height: enhanced.height,
+        format: enhanced.format,
+      };
+      enhancementMeta = enhanced.statsSummary;
+    }
 
     const folder = isReusableBranding
       ? 'rixa-poster-studio/branding'
@@ -94,7 +114,14 @@ export async function POST(request) {
       },
     });
 
-    return NextResponse.json({ asset }, { status: 201 });
+    return NextResponse.json(
+      {
+        asset,
+        enhanced: Boolean(enhancementMeta),
+        enhancementMeta,
+      },
+      { status: 201 }
+    );
   } catch (err) {
     return NextResponse.json(
       { error: err.message || 'Asset upload failed.' },

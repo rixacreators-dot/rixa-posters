@@ -37,6 +37,10 @@ const generateRequestSchema = z.object({
   previousInstructions: z.string().max(1000).optional().nullable(),
   regenerateSeed: z.number().int().optional().default(0),
   preferredProvider: z.enum(['gemini', 'openai']).optional().nullable(),
+  referenceImageUrl: z.string().max(1000).optional().nullable(),
+  generateAiBackground: z.boolean().optional().default(true),
+  previewOnly: z.boolean().optional().default(false),
+  conceptCount: z.number().int().min(1).max(3).optional().default(1),
 });
 
 export async function POST(request) {
@@ -113,14 +117,81 @@ export async function POST(request) {
       const rich = await composeRichPoster(common);
       canvasJson = rich.canvasJson;
       generationResult = { ...rich, summary: 'Deterministic composer layout' };
+    } else if (input.previewOnly && input.conceptCount > 1) {
+      // Generate multi-concept variations in parallel for visual review before saving
+      const first = await generatePosterDesign({
+        ...common,
+        previousInstructions: input.previousInstructions,
+        referenceImageUrl: input.referenceImageUrl || null,
+        generateAiBackground: input.generateAiBackground,
+        userId: user.id,
+      });
+
+      const sharedBackdrop = first.backgroundResult || null;
+      const altPromises = Array.from({ length: input.conceptCount - 1 }, (_, i) =>
+        generatePosterDesign({
+          ...common,
+          regenerateSeed: (input.regenerateSeed || 0) + (i + 1) * 3,
+          previousInstructions: input.previousInstructions,
+          referenceImageUrl: input.referenceImageUrl || null,
+          generateAiBackground: false,
+          existingBackdrop: sharedBackdrop,
+          userId: user.id,
+        }).catch(() => null)
+      );
+      const alts = (await Promise.all(altPromises)).filter(Boolean);
+      const allRuns = [first, ...alts];
+
+      const concepts = allRuns.map((run, idx) => {
+        const assetUrlMap = buildAssetUrlMap({
+          assets,
+          branding: resolvedBranding,
+          department,
+          backdropUrl: run.backgroundResult?.secureUrl || null,
+        });
+        const cJson = designSpecToFabricJson({ design: run.design, dimensions, assetUrlMap });
+        return {
+          conceptId: `concept_${idx + 1}`,
+          label: idx === 0 ? 'Concept A • Recommended' : `Concept ${String.fromCharCode(65 + idx)} • Alternate Layout`,
+          archetype: run.design.layoutArchetype,
+          headline: run.design.metadata?.headline || purpose.name,
+          summary: run.design.metadata?.summary || '',
+          canvasJson: cJson,
+          aiMeta: {
+            provider: run.provider,
+            model: run.model,
+            fallbackUsed: run.fallbackUsed,
+            variationScore: run.variationScore,
+            backgroundAssetId: run.backgroundResult?.asset?.id || null,
+            backgroundWarning: run.backgroundResult?.warning || null,
+          },
+        };
+      });
+
+      return NextResponse.json({
+        concepts,
+        backgroundWarning: first.backgroundResult?.warning || null,
+      });
     } else {
-      const aiGen = await generatePosterDesign({ ...common, previousInstructions: input.previousInstructions });
-      const assetUrlMap = buildAssetUrlMap({ assets, branding: resolvedBranding, department });
+      const aiGen = await generatePosterDesign({
+        ...common,
+        previousInstructions: input.previousInstructions,
+        referenceImageUrl: input.referenceImageUrl || null,
+        generateAiBackground: input.generateAiBackground,
+        userId: user.id,
+      });
+      const assetUrlMap = buildAssetUrlMap({
+        assets,
+        branding: resolvedBranding,
+        department,
+        backdropUrl: aiGen.backgroundResult?.secureUrl || null,
+      });
       canvasJson = designSpecToFabricJson({ design: aiGen.design, dimensions, assetUrlMap });
       generationResult = {
         ...aiGen,
         headline: aiGen.design.metadata?.headline,
         summary: aiGen.design.metadata?.summary,
+        backgroundWarning: aiGen.backgroundResult?.warning || null,
       };
     }
 
@@ -186,6 +257,7 @@ export async function POST(request) {
           variationScore: generationResult.variationScore,
           headline: generationResult.headline,
           summary: generationResult.summary,
+          backgroundWarning: generationResult.backgroundWarning || null,
         },
       },
       { status: 201 }

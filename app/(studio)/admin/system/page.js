@@ -117,7 +117,8 @@ export default function AdminSystemPage() {
             />
           </div>
           <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
-            Model: <code>{env?.ai?.gemini?.model || 'gemini-2.5-flash'}</code>
+            Text Model: <code>{env?.ai?.gemini?.model || 'gemini-3-flash-preview'}</code> • Image:{' '}
+            <code>{env?.ai?.gemini?.imageModel || 'gemini-2.5-flash-image'}</code>
             {liveData?.ai?.gemini?.message ? ` — ${liveData.ai.gemini.message}` : ''}
           </p>
         </div>
@@ -125,7 +126,7 @@ export default function AdminSystemPage() {
         <div className={styles.panel}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <strong style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Activity size={18} color="#8DBB2B" /> OpenAI API
+              <Activity size={18} color="#8DBB2B" /> OpenAI API (Primary)
             </strong>
             <StatusPill
               configured={Boolean(env?.ai?.openai?.configured)}
@@ -134,23 +135,31 @@ export default function AdminSystemPage() {
             />
           </div>
           <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
-            Model: <code>{env?.ai?.openai?.model || 'gpt-4o-mini'}</code>
+            Text Model: <code>{env?.ai?.openai?.model || 'gpt-4.1-mini'}</code> • Image:{' '}
+            <code>{env?.ai?.openai?.imageModel || 'gpt-image-2.5-flare'}</code>
             {liveData?.ai?.openai?.message ? ` — ${liveData.ai.openai.message}` : ''}
           </p>
         </div>
       </div>
 
       <div className={styles.panel} style={{ marginTop: 20 }}>
-        <h2 className={styles.panelTitle}>AI Provider Routing Policy</h2>
+        <h2 className={styles.panelTitle}>AI Provider Routing &amp; Background Removal</h2>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 14 }}>
           <div>
             <strong>Provider Order:</strong>{' '}
-            <code>{(env?.ai?.providerOrder || ['gemini', 'openai']).join(' → ')}</code>
+            <code>{(env?.ai?.providerOrder || ['openai', 'gemini']).join(' → ')}</code>
           </div>
           <div>
             <strong>Automatic Fallback:</strong>{' '}
             <span className={`rixa-badge ${env?.ai?.autoFallback ? 'rixa-badge-green' : 'rixa-badge-neutral'}`}>
               {env?.ai?.autoFallback ? 'Enabled' : 'Disabled'}
+            </span>
+          </div>
+          <div>
+            <strong>Person BG Removal:</strong>{' '}
+            <span className="rixa-badge rixa-badge-green">
+              Neural Cutout Active
+              {env?.bgRemoval?.serverApiConfigured ? ' + remove.bg' : ' (Browser ONNX)'}
             </span>
           </div>
           {liveData?.checkedAt && (

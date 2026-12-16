@@ -29,6 +29,7 @@ import {
   Redo2,
   RefreshCw,
   Save,
+  Scissors,
   Shapes,
   Sparkles,
   Square,
@@ -37,11 +38,14 @@ import {
   Undo2,
   Unlock,
   Upload,
+  Wand2,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import AiProgressBar from '@/components/AiProgressBar';
+import PosterThumbnail from '@/components/PosterThumbnail';
+import { removePersonBackgroundClient } from '@/lib/image/client-bg-removal';
 import styles from './editor.module.css';
 
 const CUSTOM_FABRIC_PROPS = [
@@ -98,11 +102,12 @@ const POSTER_FONTS = [
 ];
 
 const AI_QUICK_PROMPTS = [
+  'Remove the background of the person',
+  'Improve the lighting of the uploaded photograph',
   'Make the background more professional',
+  'Give the poster a premium university design',
+  'Change the colour palette to purple and gold',
   'Make the headline larger and bolder',
-  'Use a more premium blue and orange color combination',
-  'Improve the overall visual hierarchy',
-  'Add a subtle geometric accent bar',
 ];
 
 const BG_PRESETS = [
@@ -160,10 +165,13 @@ export default function PosterEditor({
   const [saveLabel, setSaveLabel] = useState('All changes synced');
   const [banner, setBanner] = useState({ type: '', text: '' });
 
-  // AI Prompt-Based Editing
+  // AI Prompt-Based Editing & Preview
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiStageLabel, setAiStageLabel] = useState('');
   const [regenBusy, setRegenBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState('');
+  const [pendingAiPreview, setPendingAiPreview] = useState(null);
 
   // Modals
   const [showPreview, setShowPreview] = useState(false);
@@ -790,10 +798,228 @@ export default function PosterEditor({
     }
   }
 
+  function findTargetPersonImageObject() {
+    const canvas = fabricRef.current;
+    if (!canvas) return null;
+    const active = canvas.getActiveObject();
+    if (active && String(active.type).toLowerCase() === 'image') {
+      return active;
+    }
+    const imgs = canvas.getObjects().filter((o) => String(o.type).toLowerCase() === 'image');
+    const nonHeaderImgs = imgs.filter((o) => {
+      const src = String(o.src || o.getSrc?.() || '');
+      return !src.includes('/branding/') && o.rixaId !== 'canvas_ai_backdrop';
+    });
+    return (
+      nonHeaderImgs.find((o) => /student|staff|group|photo/i.test(o.rixaRole || o.rixaId || '')) ||
+      nonHeaderImgs[0] ||
+      null
+    );
+  }
+
+  function replaceImageSrcInCanvasJson(canvasJson, targetRixaId, newAsset, options = {}) {
+    const next = JSON.parse(JSON.stringify(canvasJson));
+    const objs = Array.isArray(next.objects) ? next.objects : [];
+    const idx = objs.findIndex((o) => o.rixaId === targetRixaId);
+    if (idx === -1) return next;
+
+    const old = objs[idx];
+    const displayedW = Math.round((old.width || 240) * (old.scaleX || 1));
+    const displayedH = Math.round((old.height || 260) * (old.scaleY || 1));
+    const nextW = newAsset.width || displayedW;
+    const nextH = newAsset.height || displayedH;
+    const scale = options.fitContain
+      ? Math.min(displayedW / nextW, displayedH / nextH)
+      : Math.min(displayedW / nextW, displayedH / nextH);
+
+    const updated = {
+      ...old,
+      src: newAsset.secureUrl,
+      crossOrigin: 'anonymous',
+      width: nextW,
+      height: nextH,
+      scaleX: Number(scale.toFixed(4)),
+      scaleY: Number(scale.toFixed(4)),
+    };
+
+    if (options.clearClip) {
+      delete updated.clipPath;
+      delete updated.rixaBox;
+      updated.rixaClipShape = 'none';
+      updated.rixaImageFit = 'contain';
+      updated.shadow = updated.shadow || {
+        color: 'rgba(15, 23, 42, 0.25)',
+        blur: 28,
+        offsetX: 0,
+        offsetY: 10,
+      };
+    }
+
+    objs[idx] = updated;
+    next.objects = objs;
+    return next;
+  }
+
+  async function runImageBackgroundRemoval({ showPreviewModal = true, clearPrompt = false } = {}) {
+    const target = findTargetPersonImageObject();
+    if (!target) {
+      setBanner({ type: 'error', text: 'Select or upload a person photograph first to remove its background.' });
+      return;
+    }
+
+    const srcUrl = target.getSrc?.() || target.src;
+    if (!srcUrl) {
+      setBanner({ type: 'error', text: 'Selected image has no readable source URL.' });
+      return;
+    }
+
+    const beforeJson = serializeCanvas();
+    setPhotoBusy('bg');
+    setAiBusy(true);
+    setAiStageLabel('Detecting person & removing background via neural segmentation...');
+    setBanner({ type: '', text: '' });
+
+    try {
+      const response = await fetch(srcUrl, { mode: 'cors' });
+      const blob = await response.blob();
+      const cutoutFile = await removePersonBackgroundClient(blob, {
+        onProgress: (pct) =>
+          setAiStageLabel(`Removing person background cleanly (${pct}%)...`),
+      });
+
+      setAiStageLabel('Enhancing cutout clarity & saving transparent PNG...');
+      const formData = new FormData();
+      formData.append('file', cutoutFile);
+      formData.append('assetType', 'STUDENT_PHOTO');
+      formData.append('autoEnhance', 'true');
+      formData.append('posterId', initialPoster.id);
+
+      const uploadRes = await fetch('/api/assets/upload', { method: 'POST', body: formData });
+      const uploadData = await uploadRes.json();
+      if (!uploadRes.ok) {
+        throw new Error(uploadData.error || 'Could not upload extracted transparent PNG.');
+      }
+
+      setAssets((prev) => [uploadData.asset, ...prev]);
+      const afterJson = replaceImageSrcInCanvasJson(beforeJson, target.rixaId, uploadData.asset, {
+        clearClip: true,
+        fitContain: true,
+      });
+
+      if (showPreviewModal) {
+        setPendingAiPreview({
+          beforeJson,
+          afterJson,
+          summary: 'Extracted foreground person with clean transparent edges and subtle depth shadow.',
+          metaText: 'Neural Portrait Cutout + Sharp Studio Enhancement',
+          warning: null,
+          clearPrompt,
+        });
+      } else {
+        await loadJsonIntoCanvas(afterJson, false);
+        pushHistorySnapshot();
+        setBanner({ type: 'success', text: 'Person background removed cleanly.' });
+      }
+    } catch (err) {
+      setBanner({ type: 'error', text: err?.message || 'Background removal failed.' });
+    } finally {
+      setPhotoBusy('');
+      setAiBusy(false);
+      setAiStageLabel('');
+    }
+  }
+
+  async function runPhotoEnhancement({ showPreviewModal = true, clearPrompt = false } = {}) {
+    const target = findTargetPersonImageObject();
+    if (!target) {
+      setBanner({ type: 'error', text: 'Select or upload a photograph first to enhance it.' });
+      return;
+    }
+
+    const srcUrl = target.getSrc?.() || target.src;
+    if (!srcUrl || !srcUrl.startsWith('https://res.cloudinary.com/')) {
+      setBanner({
+        type: 'error',
+        text: 'Select a Cloudinary-hosted photograph to run automatic enhancement.',
+      });
+      return;
+    }
+
+    const beforeJson = serializeCanvas();
+    setPhotoBusy('enhance');
+    setAiBusy(true);
+    setAiStageLabel('Improving clarity, lighting, sharpness, and color balance...');
+    setBanner({ type: '', text: '' });
+
+    try {
+      const res = await fetch('/api/assets/enhance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageUrl: srcUrl, preset: 'portrait' }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Image enhancement failed.');
+      }
+
+      setAssets((prev) => [data.asset, ...prev]);
+      const afterJson = replaceImageSrcInCanvasJson(beforeJson, target.rixaId, data.asset, {
+        fitContain: true,
+      });
+
+      if (showPreviewModal) {
+        setPendingAiPreview({
+          beforeJson,
+          afterJson,
+          summary: 'Enhanced photo lighting, exposure balance, edge sharpness, and detail resolution while preserving identity.',
+          metaText: 'Sharp Adaptive Photo Enhancement',
+          warning: null,
+          clearPrompt,
+        });
+      } else {
+        await loadJsonIntoCanvas(afterJson, false);
+        pushHistorySnapshot();
+        setBanner({ type: 'success', text: 'Photograph enhanced cleanly.' });
+      }
+    } catch (err) {
+      setBanner({ type: 'error', text: err?.message || 'Photo enhancement failed.' });
+    } finally {
+      setPhotoBusy('');
+      setAiBusy(false);
+      setAiStageLabel('');
+    }
+  }
+
+  async function applyPendingAiPreview() {
+    if (!pendingAiPreview) return;
+    const { afterJson, summary, metaText, warning, clearPrompt } = pendingAiPreview;
+    setPendingAiPreview(null);
+    await loadJsonIntoCanvas(afterJson, false);
+    pushHistorySnapshot();
+    if (clearPrompt) setAiPrompt('');
+    setBanner({
+      type: 'success',
+      text: warning ? `${summary} (${metaText} — Notice: ${warning})` : `${summary} (${metaText})`,
+    });
+  }
+
   async function handleAiEditSubmit(e) {
     e.preventDefault();
-    if (!aiPrompt.trim() || aiBusy) return;
+    const promptText = aiPrompt.trim();
+    if (!promptText || aiBusy) return;
+
+    // Route natural-language background removal & lighting improvement directly to real pixel pipelines
+    if (/remove.*background|cut\s*out.*person|transparent.*background/i.test(promptText)) {
+      await runImageBackgroundRemoval({ showPreviewModal: true, clearPrompt: true });
+      return;
+    }
+    if (/improve.*lighting|enhance.*photo|sharpen.*photo|clarify.*photo|brighten.*photo/i.test(promptText)) {
+      await runPhotoEnhancement({ showPreviewModal: true, clearPrompt: true });
+      return;
+    }
+
     setAiBusy(true);
+    setAiStageLabel('');
     setBanner({ type: '', text: '' });
 
     try {
@@ -803,7 +1029,7 @@ export default function PosterEditor({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           posterId: initialPoster.id,
-          instruction: aiPrompt.trim(),
+          instruction: promptText,
           canvasJson: currentJson,
         }),
       });
@@ -816,12 +1042,13 @@ export default function PosterEditor({
         return;
       }
 
-      await loadJsonIntoCanvas(data.canvasJson, false);
-      pushHistorySnapshot();
-      setAiPrompt('');
-      setBanner({
-        type: 'success',
-        text: `${data.summary} (Handled by ${data.provider}${data.fallbackUsed ? ' via fallback' : ''})`,
+      setPendingAiPreview({
+        beforeJson: currentJson,
+        afterJson: data.canvasJson,
+        summary: data.summary,
+        metaText: `Handled by ${data.provider}${data.fallbackUsed ? ' via fallback' : ''}`,
+        warning: data.backgroundWarning || null,
+        clearPrompt: true,
       });
     } catch {
       setBanner({
@@ -830,6 +1057,7 @@ export default function PosterEditor({
       });
     } finally {
       setAiBusy(false);
+      setAiStageLabel('');
     }
   }
 
@@ -1476,6 +1704,7 @@ export default function PosterEditor({
               <AiProgressBar
                 active={aiBusy || regenBusy}
                 mode={regenBusy ? 'variation' : 'edit'}
+                customLabel={aiStageLabel}
                 compact
               />
             )}
@@ -1792,6 +2021,30 @@ export default function PosterEditor({
               {selectedProps.isImage && (
                 <div className={styles.inspectorSection}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700 }}>
+                    <Wand2 size={14} color="#F36C21" /> Smart Photo Studio
+                  </div>
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="rixa-btn rixa-btn-creative rixa-btn-sm"
+                      disabled={aiBusy || Boolean(photoBusy)}
+                      onClick={() => runImageBackgroundRemoval({ showPreviewModal: true })}
+                    >
+                      <Scissors size={14} />
+                      {photoBusy === 'bg' ? 'Removing Background...' : 'Remove Background (Cutout)'}
+                    </button>
+                    <button
+                      type="button"
+                      className="rixa-btn rixa-btn-secondary rixa-btn-sm"
+                      disabled={aiBusy || Boolean(photoBusy)}
+                      onClick={() => runPhotoEnhancement({ showPreviewModal: true })}
+                    >
+                      <Sparkles size={14} />
+                      {photoBusy === 'enhance' ? 'Enhancing...' : 'Enhance Lighting & Clarity'}
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, marginTop: 6 }}>
                     <Crop size={14} color="#159BD0" /> Image Crop Offset
                   </div>
                   <div className={styles.fieldRow2}>
@@ -1834,6 +2087,104 @@ export default function PosterEditor({
           )}
         </aside>
       </div>
+
+      {/* PREVIEW PROPOSED AI CHANGE MODAL */}
+      {pendingAiPreview && (
+        <div className={styles.modalOverlay} onClick={() => setPendingAiPreview(null)}>
+          <div
+            className={styles.modalCard}
+            style={{ maxWidth: 820, display: 'grid', gap: 16 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <strong style={{ fontSize: 17 }}>Preview AI Changes Before Applying</strong>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                  {pendingAiPreview.summary} • {pendingAiPreview.metaText}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="rixa-btn rixa-btn-secondary rixa-btn-sm"
+                onClick={() => setPendingAiPreview(null)}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            {pendingAiPreview.warning && (
+              <div
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  background: '#FEF3C7',
+                  color: '#92400E',
+                  fontSize: 12,
+                  fontWeight: 600,
+                }}
+              >
+                Note: {pendingAiPreview.warning}
+              </div>
+            )}
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                gap: 16,
+              }}
+            >
+              <div className="rixa-card" style={{ padding: 12, display: 'grid', gap: 8 }}>
+                <strong style={{ fontSize: 12, color: 'var(--text-secondary)' }}>BEFORE</strong>
+                <div style={{ aspectRatio: `${posterWidth} / ${posterHeight}`, maxHeight: 360, overflow: 'hidden', borderRadius: 8 }}>
+                  <PosterThumbnail
+                    canvasJson={pendingAiPreview.beforeJson}
+                    dimensions={{ width: posterWidth, height: posterHeight }}
+                    alt="Before AI edit"
+                  />
+                </div>
+              </div>
+              <div
+                className="rixa-card"
+                style={{
+                  padding: 12,
+                  display: 'grid',
+                  gap: 8,
+                  borderColor: 'var(--rixa-blue)',
+                  boxShadow: '0 0 0 2px rgba(21, 155, 208, 0.15)',
+                }}
+              >
+                <strong style={{ fontSize: 12, color: 'var(--rixa-blue)' }}>PROPOSED AFTER</strong>
+                <div style={{ aspectRatio: `${posterWidth} / ${posterHeight}`, maxHeight: 360, overflow: 'hidden', borderRadius: 8 }}>
+                  <PosterThumbnail
+                    canvasJson={pendingAiPreview.afterJson}
+                    dimensions={{ width: posterWidth, height: posterHeight }}
+                    alt="Proposed AI edit"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                className="rixa-btn rixa-btn-secondary"
+                onClick={() => setPendingAiPreview(null)}
+              >
+                Discard Changes
+              </button>
+              <button
+                type="button"
+                className="rixa-btn rixa-btn-creative"
+                onClick={applyPendingAiPreview}
+              >
+                <CheckCircle2 size={16} />
+                Apply Changes Permanently
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* PREVIEW MODAL */}
       {showPreview && (
