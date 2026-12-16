@@ -7,7 +7,6 @@ const updateDeptSchema = z.object({
   name: z.string().trim().min(2).max(150).optional(),
   code: z.string().trim().max(24).optional().nullable(),
   description: z.string().trim().max(400).optional().nullable(),
-  logoUrl: z.string().url().optional().nullable().or(z.literal('')),
   schoolId: z.string().min(1).optional(),
   isActive: z.boolean().optional(),
   sortOrder: z.number().int().optional(),
@@ -28,12 +27,9 @@ export async function PATCH(request, { params }) {
       );
     }
 
-    const data = { ...parsed.data };
-    if (data.logoUrl === '') data.logoUrl = null;
-
     const department = await prisma.department.update({
       where: { id },
-      data,
+      data: parsed.data,
       include: { school: { select: { id: true, name: true } } },
     });
     return NextResponse.json({ department });
@@ -59,16 +55,16 @@ export async function DELETE(request, { params }) {
   try {
     const dept = await prisma.department.findUnique({
       where: { id },
-      select: { _count: { select: { posters: true } } },
+      select: { _count: { select: { requests: true } } },
     });
     if (!dept) {
       return NextResponse.json({ error: 'Department not found.' }, { status: 404 });
     }
-    if (dept._count.posters > 0) {
+    if (dept._count.requests > 0) {
       return NextResponse.json(
         {
           error:
-            'Cannot delete department with historical posters. Disable it instead to keep poster history intact.',
+            'Cannot delete department with historical requests. Disable it instead to keep request history intact.',
         },
         { status: 409 }
       );

@@ -24,10 +24,13 @@ export async function GET() {
         error: dbError,
       },
       services: {
-        authConfigured: envStatus.auth.configured,
-        geminiConfigured: envStatus.ai.gemini.configured,
-        openaiConfigured: envStatus.ai.openai.configured,
-        cloudinaryConfigured: envStatus.storage.configured,
+        authSecretConfigured: envStatus.auth.secretConfigured,
+        credentialsAuthEnabled: true,
+        microsoftAuthEnabled: envStatus.auth.microsoftEnabled,
+        microsoftEntraIdConfigured: envStatus.auth.microsoftConfigured,
+        storageProvider: envStatus.storage.provider,
+        storageConfigured: envStatus.storage.configured,
+        emailNotificationsConfigured: envStatus.email.configured,
       },
     },
     { status: dbConnected ? 200 : 503 }

@@ -1,31 +1,25 @@
 'use client';
 
-import { motion } from 'framer-motion';
-
 export default function RixaLogo({
-  size = 38,
+  size = 36,
   showText = true,
-  subtitle = 'AI Poster Platform',
+  subtitle = 'Poster Request Portal',
   dark = false,
 }) {
   const titleColor = dark ? '#FFFFFF' : '#162230';
   const subColor = dark ? 'rgba(226, 232, 240, 0.78)' : '#5B6573';
 
   return (
-    <motion.div
-      whileHover={{ scale: 1.02 }}
-      transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 11, userSelect: 'none' }}
-    >
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 11, userSelect: 'none' }}>
       <div
         style={{
           padding: dark ? '5px 8px' : '2px 4px',
-          borderRadius: 12,
-          background: dark ? 'rgba(255, 255, 255, 0.96)' : 'rgba(255, 255, 255, 0.92)',
+          borderRadius: 10,
+          background: 'rgba(255, 255, 255, 0.96)',
           boxShadow: dark
-            ? '0 4px 14px rgba(0, 0, 0, 0.22)'
-            : '0 2px 10px rgba(21, 155, 208, 0.12)',
-          border: '1px solid rgba(229, 233, 239, 0.85)',
+            ? '0 4px 12px rgba(0, 0, 0, 0.2)'
+            : '0 2px 8px rgba(21, 155, 208, 0.1)',
+          border: '1px solid rgba(229, 233, 239, 0.9)',
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -34,7 +28,7 @@ export default function RixaLogo({
       >
         <img
           src="/rixa-logo.png"
-          alt="Rixa Posters"
+          alt="RIXA Posters"
           style={{
             height: size,
             width: 'auto',
@@ -45,7 +39,7 @@ export default function RixaLogo({
       </div>
 
       {showText && (
-        <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
             <span
               style={{
@@ -55,15 +49,13 @@ export default function RixaLogo({
                 color: titleColor,
               }}
             >
-              Rixa
+              RIXA
             </span>
             <span
               style={{
                 fontWeight: 800,
                 fontSize: Math.max(15, Math.round(size * 0.42)),
-                background: 'linear-gradient(90deg, #159BD0 0%, #F36C21 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
+                color: '#159BD0',
                 letterSpacing: '-0.01em',
               }}
             >
@@ -77,6 +69,6 @@ export default function RixaLogo({
           )}
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }

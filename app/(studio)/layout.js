@@ -7,6 +7,9 @@ export default async function StudioLayout({ children }) {
   if (!user) {
     redirect('/login');
   }
+  if (user.mustChangePassword) {
+    redirect('/change-password');
+  }
 
   return <StudioShell user={user}>{children}</StudioShell>;
 }

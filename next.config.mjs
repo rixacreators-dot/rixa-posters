@@ -2,14 +2,8 @@
 const nextConfig = {
   images: {
     unoptimized: true,
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'res.cloudinary.com',
-      },
-    ],
   },
-  serverExternalPackages: ['sharp', 'bcryptjs', 'cloudinary'],
+  serverExternalPackages: ['sharp', 'cloudinary', 'nodemailer', 'bcryptjs'],
 };
 
 export default nextConfig;

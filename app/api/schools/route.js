@@ -21,7 +21,7 @@ export async function GET(request) {
     const schools = await prisma.school.findMany({
       where: includeInactive ? {} : { isActive: true },
       include: {
-        _count: { select: { departments: true, posters: true } },
+        _count: { select: { departments: true, requests: true } },
       },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
@@ -57,7 +57,10 @@ export async function POST(request) {
     return NextResponse.json({ school }, { status: 201 });
   } catch (err) {
     if (err?.code === 'P2002') {
-      return NextResponse.json({ error: 'A school with that name or code already exists.' }, { status: 409 });
+      return NextResponse.json(
+        { error: 'A school with that name or code already exists.' },
+        { status: 409 }
+      );
     }
     return NextResponse.json({ error: err.message || 'Failed to create school.' }, { status: 500 });
   }

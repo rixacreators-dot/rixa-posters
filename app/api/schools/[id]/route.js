@@ -65,18 +65,18 @@ export async function DELETE(request, { params }) {
   try {
     const counts = await prisma.school.findUnique({
       where: { id },
-      select: { _count: { select: { departments: true, posters: true } } },
+      select: { _count: { select: { departments: true, requests: true } } },
     });
 
     if (!counts) {
       return NextResponse.json({ error: 'School not found.' }, { status: 404 });
     }
 
-    if (counts._count.posters > 0 || counts._count.departments > 0) {
+    if (counts._count.requests > 0 || counts._count.departments > 0) {
       return NextResponse.json(
         {
           error:
-            'Cannot delete a school that has associated departments or historical posters. Disable the school instead to preserve records.',
+            'Cannot delete a school that has associated departments or historical requests. Disable the school instead to preserve records.',
         },
         { status: 409 }
       );

@@ -40,3 +40,6 @@ yarn-error.log*
 
 # Prisma
 prisma/dev.db*
+
+# Local private file storage (dev only)
+/.rixa-private-storage/

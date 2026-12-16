@@ -4,118 +4,61 @@ import DashboardClient from './DashboardClient';
 
 export const dynamic = 'force-dynamic';
 
-function slimPoster(p) {
-  return {
-    id: p.id,
-    title: p.title,
-    status: p.status,
-    thumbnailUrl: p.thumbnailUrl,
-    dimensions: p.dimensions,
-    // Omit heavy canvasJson when raster thumbnailUrl already exists
-    canvasJson: p.thumbnailUrl ? null : p.canvasJson,
-    createdAt: p.createdAt,
-    updatedAt: p.updatedAt,
-    school: p.school,
-    department: p.department,
-    audienceCategory: p.audienceCategory,
-    purpose: p.purpose,
-  };
-}
-
 export default async function DashboardPage() {
   const user = await getCurrentUser();
 
-  const posterSelect = {
-    id: true,
-    title: true,
-    status: true,
-    thumbnailUrl: true,
-    dimensions: true,
-    canvasJson: true,
-    createdAt: true,
-    updatedAt: true,
-    school: { select: { id: true, name: true } },
-    department: { select: { id: true, name: true } },
-    audienceCategory: { select: { id: true, name: true, slug: true } },
-    purpose: { select: { id: true, name: true, slug: true } },
-  };
+  const [groupedCounts, recentRequests] = await Promise.all([
+    prisma.posterRequest.groupBy({
+      by: ['status'],
+      where: { requesterId: user.id },
+      _count: { _all: true },
+    }),
+    prisma.posterRequest.findMany({
+      where: { requesterId: user.id },
+      select: {
+        id: true,
+        requestNumber: true,
+        posterTitle: true,
+        eventName: true,
+        category: true,
+        status: true,
+        submittedAt: true,
+        eventDate: true,
+        department: { select: { id: true, name: true } },
+        school: { select: { id: true, name: true } },
+      },
+      orderBy: { submittedAt: 'desc' },
+      take: 8,
+    }),
+  ]);
 
-  const [statusCounts, recentEditedRaw, recentCreatedRaw, savedDraftsRaw, audiences, templatesRaw] =
-    await Promise.all([
-      prisma.poster.groupBy({
-        by: ['status'],
-        where: { ownerId: user.id },
-        _count: { _all: true },
-      }),
-      prisma.poster.findMany({
-        where: { ownerId: user.id },
-        select: posterSelect,
-        orderBy: { updatedAt: 'desc' },
-        take: 4,
-      }),
-      prisma.poster.findMany({
-        where: { ownerId: user.id },
-        select: posterSelect,
-        orderBy: { createdAt: 'desc' },
-        take: 4,
-      }),
-      prisma.poster.findMany({
-        where: { ownerId: user.id, status: 'DRAFT' },
-        select: posterSelect,
-        orderBy: { updatedAt: 'desc' },
-        take: 4,
-      }),
-      prisma.audienceCategory.findMany({
-        where: { isActive: true },
-        include: { _count: { select: { purposes: { where: { isActive: true } } } } },
-        orderBy: { sortOrder: 'asc' },
-      }),
-      prisma.posterTemplate.findMany({
-        where: { isActive: true },
-        select: {
-          id: true,
-          name: true,
-          category: true,
-          designStyle: true,
-          previewUrl: true,
-          dimensions: true,
-          canvasJson: true,
-        },
-        orderBy: [{ usageCount: 'desc' }, { updatedAt: 'desc' }],
-        take: 4,
-      }),
-    ]);
+  let totalRequests = 0;
+  let pendingRequests = 0;
+  let inProgressRequests = 0;
+  let completedRequests = 0;
 
-  let savedPosters = 0;
-  let draftPosters = 0;
-  let totalPosters = 0;
-  for (const row of statusCounts) {
-    totalPosters += row._count._all;
-    if (row.status === 'SAVED') savedPosters = row._count._all;
-    if (row.status === 'DRAFT') draftPosters = row._count._all;
+  for (const row of groupedCounts) {
+    const count = row._count._all;
+    totalRequests += count;
+    if (['SUBMITTED', 'UNDER_REVIEW', 'NEED_MORE_INFO'].includes(row.status)) {
+      pendingRequests += count;
+    } else if (['IN_DESIGN', 'REVISION_REQUESTED'].includes(row.status)) {
+      inProgressRequests += count;
+    } else if (row.status === 'COMPLETED') {
+      completedRequests += count;
+    }
   }
-
-  const activeTemplates = await prisma.posterTemplate.count({ where: { isActive: true } });
-
-  const templates = templatesRaw.map((t) => ({
-    ...t,
-    canvasJson: t.previewUrl ? null : t.canvasJson,
-  }));
 
   return (
     <DashboardClient
-      user={user}
+      user={JSON.parse(JSON.stringify(user))}
       stats={{
-        totalPosters,
-        savedPosters,
-        draftPosters,
-        activeTemplates,
+        totalRequests,
+        pendingRequests,
+        inProgressRequests,
+        completedRequests,
       }}
-      recentCreated={JSON.parse(JSON.stringify(recentCreatedRaw.map(slimPoster)))}
-      recentEdited={JSON.parse(JSON.stringify(recentEditedRaw.map(slimPoster)))}
-      savedDrafts={JSON.parse(JSON.stringify(savedDraftsRaw.map(slimPoster)))}
-      audiences={JSON.parse(JSON.stringify(audiences))}
-      templates={JSON.parse(JSON.stringify(templates))}
+      recentRequests={JSON.parse(JSON.stringify(recentRequests))}
     />
   );
 }

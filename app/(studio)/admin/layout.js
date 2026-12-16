@@ -6,6 +6,9 @@ export default async function AdminLayout({ children }) {
   if (!user) {
     redirect('/login');
   }
+  if (user.mustChangePassword) {
+    redirect('/change-password');
+  }
   if (user.role !== 'ADMIN') {
     redirect('/dashboard');
   }

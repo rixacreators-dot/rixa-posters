@@ -7,7 +7,6 @@ const createDeptSchema = z.object({
   name: z.string().trim().min(2).max(150),
   code: z.string().trim().max(24).optional().nullable(),
   description: z.string().trim().max(400).optional().nullable(),
-  logoUrl: z.string().url().optional().nullable().or(z.literal('')),
   schoolId: z.string().min(1),
   sortOrder: z.number().int().optional().default(0),
 });
@@ -29,7 +28,7 @@ export async function GET(request) {
       where,
       include: {
         school: { select: { id: true, name: true, isActive: true } },
-        _count: { select: { posters: true } },
+        _count: { select: { requests: true } },
       },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
@@ -58,7 +57,6 @@ export async function POST(request) {
         name: parsed.data.name,
         code: parsed.data.code || null,
         description: parsed.data.description || null,
-        logoUrl: parsed.data.logoUrl || null,
         schoolId: parsed.data.schoolId,
         sortOrder: parsed.data.sortOrder,
         isActive: true,
