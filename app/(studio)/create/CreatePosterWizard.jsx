@@ -23,7 +23,9 @@ import {
   Wand2,
 } from 'lucide-react';
 import ImageCropModal from '@/components/ImageCropModal';
+import AiProgressBar from '@/components/AiProgressBar';
 import { POSTER_DIMENSION_PRESETS } from '@/lib/poster/dimensions';
+import { DEFAULT_RGU_HEADER_URL } from '@/lib/poster/branding-defaults';
 import styles from './create.module.css';
 
 const STEPS = [
@@ -51,22 +53,14 @@ const AUDIENCE_GRADIENTS = [
 ];
 
 const DESIGN_STYLES = [
-  { name: 'Modern', hint: 'Balanced vibrancy & spotlight arch' },
-  { name: 'Cinematic', hint: 'Deep dark navy + glowing highlights' },
-  { name: 'Creative', hint: 'Diagonal geometric blocks & bold colour' },
-  { name: 'Minimal', hint: 'Clean Swiss frame & high whitespace' },
-  { name: 'Corporate', hint: 'Executive two-column editorial split' },
-  { name: 'Festive', hint: 'Warm celebration ribbons & script' },
-  { name: 'Academic', hint: 'Distinguished serif & heritage motif' },
-  { name: 'Professional', hint: 'Crisp institutional layout' },
-];
-
-const COLOR_DIRECTIONS = [
-  { id: 'auto', label: 'Auto Variation (Recommended)', swatch: ['#159BD0', '#F36C21', '#8DBB2B'] },
-  { id: 'Blue', label: 'RIXA Signature Blue', swatch: ['#159BD0', '#0E4D7B', '#FFFFFF'] },
-  { id: 'Orange', label: 'RIXA Creative Orange', swatch: ['#F36C21', '#159BD0', '#FFF6F0'] },
-  { id: 'Emerald', label: 'RIXA Growth Green', swatch: ['#8DBB2B', '#159BD0', '#FFFFFF'] },
-  { id: 'Midnight', label: 'Midnight Prestige', swatch: ['#0A1628', '#159BD0', '#F36C21'] },
+  { name: 'Modern', hint: 'Dynamic curves, clean typography & RGU vibrancy', accent: '#159BD0', secondary: '#F36C21' },
+  { name: 'Cinematic', hint: 'Deep dark prestige + glowing metallic accents', accent: '#6D28D9', secondary: '#F59E0B' },
+  { name: 'Creative', hint: 'Slanted gradient banners, diagonal swooshes & energy', accent: '#7C3AED', secondary: '#F36C21' },
+  { name: 'Minimal', hint: 'Crisp Swiss frame, clean grid & structured whitespace', accent: '#0F172A', secondary: '#159BD0' },
+  { name: 'Corporate', hint: 'Executive partner ribbons & structured info cards', accent: '#0F294A', secondary: '#D4AF37' },
+  { name: 'Festive', hint: 'Celebration laurels, vibrant ribbons & cultural motifs', accent: '#7E22CE', secondary: '#F59E0B' },
+  { name: 'Academic', hint: 'Distinguished institutional hierarchy & serif honor', accent: '#134B70', secondary: '#B45309' },
+  { name: 'Professional', hint: 'Publication-grade clarity with crisp visual balance', accent: '#159BD0', secondary: '#0F294A' },
 ];
 
 const ASSET_SLOTS = [
@@ -132,7 +126,6 @@ export default function CreatePosterWizard({
   const [detailsData, setDetailsData] = useState({});
   const [uploadedAssets, setUploadedAssets] = useState([]);
   const [designStyle, setDesignStyle] = useState('Modern');
-  const [colorDirection, setColorDirection] = useState('auto');
   const [designNotes, setDesignNotes] = useState('');
   const [dimensionPreset, setDimensionPreset] = useState('a4_portrait');
   const [customWidth, setCustomWidth] = useState(800);
@@ -290,7 +283,7 @@ export default function CreatePosterWizard({
           assetIds: uploadedAssets.map((a) => a.id),
           designPreferences: {
             style: designStyle,
-            colorDirection,
+            colorDirection: 'auto',
             notes: designNotes,
           },
           dimensions: {
@@ -332,7 +325,7 @@ export default function CreatePosterWizard({
           purposeId,
           templateId: selectedTemplateId || null,
           detailsData,
-          designPreferences: { style: designStyle, colorDirection, notes: designNotes },
+          designPreferences: { style: designStyle, colorDirection: 'auto', notes: designNotes },
           dimensions: {
             preset: dimensionPreset,
             width: Number(customWidth),
@@ -360,8 +353,9 @@ export default function CreatePosterWizard({
   }
 
   const progressPct = Math.round((step / STEPS.length) * 100);
-  const isDarkPreview = designStyle === 'Cinematic' || colorDirection === 'Midnight';
-  const activeColorDir = COLOR_DIRECTIONS.find((c) => c.id === colorDirection) || COLOR_DIRECTIONS[0];
+  const isDarkPreview = designStyle === 'Cinematic';
+  const activeStyleMeta = DESIGN_STYLES.find((s) => s.name === designStyle) || DESIGN_STYLES[0];
+  const headerBannerUrl = initialData.branding?.officialLogoUrl || DEFAULT_RGU_HEADER_URL;
   const previewHeadline =
     detailsData.studentName ||
     detailsData.facultyName ||
@@ -928,8 +922,8 @@ export default function CreatePosterWizard({
               <div>
                 <h2 className={styles.stageTitle}>Step 7: Style, Size &amp; AI Generation</h2>
                 <p className={styles.stageDesc}>
-                  Explore visual styles and colour directions — watch the live mood card update on
-                  the right.
+                  AI automatically chooses non-repeating color palettes, reference-inspired compositions,
+                  and attaches the official institutional header banner.
                 </p>
 
                 {genError && (
@@ -981,41 +975,6 @@ export default function CreatePosterWizard({
                           </motion.button>
                         );
                       })}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="rixa-label">Color Direction</div>
-                    <div className={styles.optionGrid3}>
-                      {COLOR_DIRECTIONS.map((dir) => (
-                        <motion.button
-                          key={dir.id}
-                          type="button"
-                          whileHover={{ y: -2 }}
-                          whileTap={{ scale: 0.98 }}
-                          onClick={() => setColorDirection(dir.id)}
-                          className={`${styles.selectCard} ${
-                            colorDirection === dir.id ? styles.selectCardActive : ''
-                          }`}
-                          style={{ padding: 12 }}
-                        >
-                          <div style={{ display: 'flex', gap: 6 }}>
-                            {dir.swatch.map((hex) => (
-                              <span
-                                key={hex}
-                                style={{
-                                  width: 18,
-                                  height: 18,
-                                  borderRadius: 5,
-                                  background: hex,
-                                  border: '1px solid #D0D7E2',
-                                }}
-                              />
-                            ))}
-                          </div>
-                          <span style={{ fontSize: 13, fontWeight: 600 }}>{dir.label}</span>
-                        </motion.button>
-                      ))}
                     </div>
                   </div>
 
@@ -1117,6 +1076,10 @@ export default function CreatePosterWizard({
                       onChange={(e) => setDesignNotes(e.target.value)}
                     />
                   </div>
+
+                  {generating && (
+                    <AiProgressBar active={generating} mode="generate" />
+                  )}
                 </div>
               </div>
             )}
@@ -1187,8 +1150,8 @@ export default function CreatePosterWizard({
               className={styles.previewPosterMock}
               style={{
                 background: isDarkPreview
-                  ? 'linear-gradient(145deg, #071426 0%, #0E2B4B 60%, #159BD0 140%)'
-                  : `linear-gradient(145deg, ${activeColorDir.swatch[0]}18 0%, #FFFFFF 55%, ${activeColorDir.swatch[1]}18 100%)`,
+                  ? 'linear-gradient(145deg, #1A083B 0%, #3B0764 55%, #0F172A 120%)'
+                  : `linear-gradient(145deg, ${activeStyleMeta.accent}18 0%, #FFFFFF 55%, ${activeStyleMeta.secondary}18 100%)`,
                 color: isDarkPreview ? '#FFFFFF' : '#162230',
                 aspectRatio:
                   dimensionPreset === 'landscape_a4'
@@ -1200,7 +1163,22 @@ export default function CreatePosterWizard({
                     : '1 / 1.35',
               }}
             >
-              <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.78, textAlign: 'center' }}>
+              <div
+                style={{
+                  background: '#FFFFFF',
+                  borderRadius: 6,
+                  padding: '4px 6px',
+                  boxShadow: '0 2px 6px rgba(15, 23, 42, 0.08)',
+                }}
+              >
+                <img
+                  src={headerBannerUrl}
+                  alt="Official Institutional Header"
+                  style={{ width: '100%', height: 28, objectFit: 'contain', display: 'block' }}
+                />
+              </div>
+
+              <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.85, textAlign: 'center' }}>
                 {selectedSchool?.name || 'School'} • {selectedDepartment?.name || 'Department'}
               </div>
 
@@ -1213,7 +1191,7 @@ export default function CreatePosterWizard({
                     borderRadius: 999,
                     fontSize: 10,
                     fontWeight: 700,
-                    background: activeColorDir.swatch[0],
+                    background: activeStyleMeta.accent,
                     color: '#FFFFFF',
                   }}
                 >
@@ -1222,6 +1200,11 @@ export default function CreatePosterWizard({
                 <div style={{ fontSize: 17, fontWeight: 800, lineHeight: 1.15 }}>
                   {String(previewHeadline).slice(0, 44)}
                 </div>
+                {(detailsData.date || detailsData.time || detailsData.venue) && (
+                  <div style={{ fontSize: 10, opacity: 0.88 }}>
+                    {[detailsData.date, detailsData.time, detailsData.venue].filter(Boolean).join(' • ')}
+                  </div>
+                )}
                 {uploadedAssets.length > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'center', gap: 6, marginTop: 4 }}>
                     {uploadedAssets.slice(0, 2).map((a) => (
@@ -1234,7 +1217,7 @@ export default function CreatePosterWizard({
                           height: 44,
                           objectFit: 'cover',
                           borderRadius: 10,
-                          border: `2px solid ${activeColorDir.swatch[1]}`,
+                          border: `2px solid ${activeStyleMeta.secondary}`,
                         }}
                       />
                     ))}
@@ -1248,7 +1231,7 @@ export default function CreatePosterWizard({
                   fontWeight: 600,
                   padding: '6px 8px',
                   borderRadius: 8,
-                  background: isDarkPreview ? 'rgba(255,255,255,0.1)' : 'rgba(21,155,208,0.1)',
+                  background: isDarkPreview ? 'rgba(255,255,255,0.12)' : 'rgba(21,155,208,0.1)',
                   textAlign: 'center',
                 }}
               >

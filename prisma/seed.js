@@ -820,16 +820,25 @@ async function main() {
   if (!existingBranding) {
     await prisma.brandingConfiguration.create({
       data: {
-        institutionName: 'RIXA Group of Institutions',
-        collegeHeader: 'RIXA Group of Institutions',
-        collegeFooter: 'Empowering Innovation & Academic Excellence • www.rixa.edu',
+        institutionName: 'Rathinam Global University',
+        collegeHeader: 'Rathinam Global University',
+        collegeFooter: 'Rathinam Techzone Campus, Eachanari, Coimbatore - 641021. • https://rathinamglobal.edu.in',
+        officialLogoUrl: '/branding/rgu-header.png',
         primaryColor: '#159BD0',
         secondaryColor: '#F36C21',
         accentColor: '#8DBB2B',
-        contactEmail: 'communications@rixa.edu',
-        website: 'https://rixa.edu',
+        contactEmail: 'communications@rathinamglobal.edu.in',
+        website: 'https://rathinamglobal.edu.in',
+        address: 'Rathinam Techzone Campus, Eachanari, Coimbatore - 641021.',
         defaultFontHeading: 'Plus Jakarta Sans',
         defaultFontBody: 'Inter',
+      },
+    });
+  } else if (!existingBranding.officialLogoUrl) {
+    await prisma.brandingConfiguration.update({
+      where: { id: existingBranding.id },
+      data: {
+        officialLogoUrl: '/branding/rgu-header.png',
       },
     });
   }

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { requireApiAuth, requireApiAdmin } from '@/lib/auth-guards';
+import { enrichPurposeFields } from '@/lib/poster/purpose-fields';
 
 const fieldItemSchema = z.object({
   key: z.string().trim().min(1).max(60),
@@ -43,7 +44,11 @@ export async function GET(request) {
       },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
-    return NextResponse.json({ purposes });
+    const enriched = purposes.map((p) => ({
+      ...p,
+      fieldsConfig: enrichPurposeFields(p, p.audienceCategory?.slug),
+    }));
+    return NextResponse.json({ purposes: enriched });
   } catch (err) {
     return NextResponse.json({ error: err.message || 'Failed to load purposes.' }, { status: 500 });
   }

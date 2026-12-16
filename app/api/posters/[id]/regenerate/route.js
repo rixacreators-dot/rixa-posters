@@ -2,8 +2,10 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireApiAuth } from '@/lib/auth-guards';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { composeRichPoster } from '@/lib/ai/poster-generator';
+import { generatePosterDesign, composeRichPoster } from '@/lib/ai/poster-generator';
 import { resolveDimensions } from '@/lib/poster/dimensions';
+import { resolveBrandingWithDefaults } from '@/lib/poster/branding-defaults';
+import { buildAssetUrlMap, designSpecToFabricJson } from '@/lib/poster/fabric-converter';
 
 export const maxDuration = 60;
 
@@ -55,18 +57,49 @@ export async function POST(request, { params }) {
     ]);
 
     const dimensions = resolveDimensions(poster.dimensions || {});
-    const rich = await composeRichPoster({
-      school: poster.school,
-      department: poster.department,
-      audience: poster.audienceCategory,
-      purpose: poster.purpose,
-      details: poster.detailsData || {},
-      assets,
-      branding,
-      dimensions,
-      preferences: nextPrefs,
-      regenerateSeed: seed,
-    });
+    const resolvedBranding = resolveBrandingWithDefaults(branding);
+    let canvasJson;
+    let aiProviderMeta;
+    let layoutVariant;
+
+    if (process.env.POSTER_COMPOSER === 'deterministic') {
+      const rich = await composeRichPoster({
+        school: poster.school,
+        department: poster.department,
+        audience: poster.audienceCategory,
+        purpose: poster.purpose,
+        details: poster.detailsData || {},
+        assets,
+        branding: resolvedBranding,
+        dimensions,
+        preferences: nextPrefs,
+        regenerateSeed: seed,
+      });
+      canvasJson = rich.canvasJson;
+      aiProviderMeta = { provider: rich.provider, model: rich.model };
+      layoutVariant = rich.canvasJson?.meta?.layoutVariant;
+    } else {
+      const aiGen = await generatePosterDesign({
+        school: poster.school,
+        department: poster.department,
+        audience: poster.audienceCategory,
+        purpose: poster.purpose,
+        details: poster.detailsData || {},
+        assets,
+        branding: resolvedBranding,
+        dimensions,
+        preferences: { ...nextPrefs, colorDirection: 'auto' },
+        regenerateSeed: seed,
+      });
+      const assetUrlMap = buildAssetUrlMap({
+        assets,
+        branding: resolvedBranding,
+        department: poster.department,
+      });
+      canvasJson = designSpecToFabricJson({ design: aiGen.design, dimensions, assetUrlMap });
+      aiProviderMeta = { provider: aiGen.provider, model: aiGen.model };
+      layoutVariant = aiGen.design?.layoutArchetype;
+    }
 
     const latestVersion = await prisma.posterVersion.findFirst({
       where: { posterId: id },
@@ -78,16 +111,16 @@ export async function POST(request, { params }) {
     const updated = await prisma.poster.update({
       where: { id },
       data: {
-        canvasJson: rich.canvasJson,
+        canvasJson,
         designPreferences: nextPrefs,
-        aiProvider: `${rich.provider} (${rich.model})`,
+        aiProvider: `${aiProviderMeta.provider} (${aiProviderMeta.model})`,
         versions: {
           create: {
             versionNumber: nextNum,
             label: `Variation v${nextNum}`,
-            canvasJson: rich.canvasJson,
+            canvasJson,
             designPreferences: nextPrefs,
-            changeSummary: `Regenerated creative variation via ${rich.provider} (${rich.model})`,
+            changeSummary: `Regenerated creative variation via ${aiProviderMeta.provider} (${aiProviderMeta.model})`,
             createdById: user.id,
           },
         },
@@ -96,9 +129,9 @@ export async function POST(request, { params }) {
 
     return NextResponse.json({
       canvasJson: updated.canvasJson,
-      provider: rich.provider,
-      model: rich.model,
-      layoutVariant: rich.canvasJson?.meta?.layoutVariant,
+      provider: aiProviderMeta.provider,
+      model: aiProviderMeta.model,
+      layoutVariant,
     });
   } catch (err) {
     return NextResponse.json(

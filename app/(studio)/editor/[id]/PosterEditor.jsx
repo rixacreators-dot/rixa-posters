@@ -41,6 +41,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import AiProgressBar from '@/components/AiProgressBar';
 import styles from './editor.module.css';
 
 const CUSTOM_FABRIC_PROPS = [
@@ -50,6 +51,7 @@ const CUSTOM_FABRIC_PROPS = [
   'rixaTargetHeight',
   'rixaImageFit',
   'rixaClipShape',
+  'rixaPathSpace',
   'rixaBox',
 ];
 
@@ -1470,6 +1472,13 @@ export default function PosterEditor({
           </div>
 
           <form onSubmit={handleAiEditSubmit} className={styles.aiPromptBar}>
+            {(aiBusy || regenBusy) && (
+              <AiProgressBar
+                active={aiBusy || regenBusy}
+                mode={regenBusy ? 'variation' : 'edit'}
+                compact
+              />
+            )}
             <div className={styles.chipRow}>
               {AI_QUICK_PROMPTS.map((chip) => (
                 <button

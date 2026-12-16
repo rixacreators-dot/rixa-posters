@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import prisma from '@/lib/prisma';
 import { requireApiAuth, requireApiAdmin } from '@/lib/auth-guards';
+import { resolveBrandingWithDefaults } from '@/lib/poster/branding-defaults';
 
 const brandingSchema = z.object({
   institutionName: z.string().trim().min(2).max(160).optional(),
@@ -26,7 +27,7 @@ export async function GET() {
   if (errorResponse) return errorResponse;
 
   const branding = await prisma.brandingConfiguration.findFirst();
-  return NextResponse.json({ branding });
+  return NextResponse.json({ branding: resolveBrandingWithDefaults(branding) });
 }
 
 export async function PATCH(request) {

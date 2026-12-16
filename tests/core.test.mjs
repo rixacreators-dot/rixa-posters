@@ -9,6 +9,8 @@ import {
 import { sanitizeSvgContent } from '../lib/cloudinary.js';
 import { resolveDimensions } from '../lib/poster/dimensions.js';
 import { composePoster } from '../lib/poster/composer/index.js';
+import { enrichPurposeFields } from '../lib/poster/purpose-fields.js';
+import { DEFAULT_RGU_HEADER_URL } from '../lib/poster/branding-defaults.js';
 
 test('resolveDimensions defaults to A4 Portrait and clamps custom dimensions', () => {
   const def = resolveDimensions({});
@@ -223,4 +225,72 @@ test('composer renders distinct style modes (Cinematic dark, Minimal, Creative, 
     preferences: { style: 'Minimal', colorDirection: 'auto' },
   });
   assert.equal(minimal.meta.layoutVariant, 'swiss_minimal');
+});
+
+test('full AI design schema supports linear gradients, SVG paths, arch clips, and default RGU header fallback', () => {
+  const assetMap = buildAssetUrlMap({
+    assets: [{ id: 'a1', secureUrl: 'https://res.cloudinary.com/demo/image/upload/student.jpg' }],
+    branding: { institutionName: 'Rathinam Global University' },
+  });
+  assert.equal(assetMap.get('official_college_logo'), DEFAULT_RGU_HEADER_URL);
+
+  const design = posterDesignSchema.parse({
+    layoutArchetype: 'cosmic_gala_prestige',
+    imagePlacement: 'center_arch',
+    backgroundStyle: 'deep_royal_purple_cosmic',
+    decorativeStyle: 'gold_borders_and_light_beams',
+    backgroundFill: { type: 'linear', direction: 'diagonal', colors: ['#2E1065', '#150633'] },
+    colorPalette: {
+      background: '#1A083B',
+      surface: '#2A1059',
+      primary: '#FBBF24',
+      secondary: '#A855F7',
+      accent: '#F59E0B',
+      textPrimary: '#FFFFFF',
+      textSecondary: '#E9D5FF',
+    },
+    typography: { headingFont: 'Montserrat', bodyFont: 'Plus Jakarta Sans' },
+    metadata: { headline: 'ALUMNI MEET VYBRIX' },
+    elements: [
+      { id: 'hdr_bg', type: 'rect', role: 'header_band', left: 0, top: 0, width: 794, height: 92, fill: '#FFFFFF' },
+      { id: 'hdr_img', type: 'image', role: 'institution_header', left: 24, top: 8, width: 746, height: 76, assetKey: 'official_college_logo', imageFit: 'contain' },
+      { id: 'wave_el', type: 'path', role: 'decorative_wave', left: 0, top: 940, width: 794, height: 183, path: 'M 0 40 Q 397 -20 794 40 L 794 183 L 0 183 Z', fill: { type: 'linear', direction: 'horizontal', colors: ['#F59E0B', '#D97706'] } },
+      { id: 'photo_el', type: 'image', role: 'student_photo', left: 260, top: 380, width: 274, height: 320, assetKey: 'a1', clipShape: 'arch' },
+    ],
+  });
+
+  const fabricDoc = designSpecToFabricJson({
+    design,
+    dimensions: { width: 794, height: 1123 },
+    assetUrlMap: assetMap,
+  });
+
+  assert.equal(fabricDoc.background, '#1A083B');
+  assert.equal(fabricDoc.objects[0].rixaId, 'canvas_gradient_bg');
+  assert.equal(fabricDoc.objects[0].fill.type, 'linear');
+  assert.ok(fabricDoc.objects.some((o) => o.type === 'Path' && o.rixaPathSpace === 'local'));
+  const hdrObj = fabricDoc.objects.find((o) => o.rixaId === 'hdr_img');
+  assert.equal(hdrObj.src, DEFAULT_RGU_HEADER_URL);
+  assert.equal(hdrObj.rixaBox.fit, 'contain');
+});
+
+test('enrichPurposeFields supplies Date, Time, Venue, Coordinator, and Convenor fields where needed', () => {
+  const fields = enrichPurposeFields(
+    {
+      slug: 'event-promotion',
+      name: 'Event Promotion',
+      fieldsConfig: [
+        { key: 'eventName', label: 'Event Name', type: 'text', required: true },
+        { key: 'date', label: 'Date & Time', type: 'text', required: true },
+      ],
+    },
+    'college-branding'
+  );
+  const keys = fields.map((f) => f.key);
+  assert.ok(keys.includes('date'));
+  assert.ok(keys.includes('time'));
+  assert.ok(keys.includes('venue'));
+  assert.ok(keys.includes('coordinator'));
+  assert.ok(keys.includes('convenor'));
+  assert.equal(fields.find((f) => f.key === 'date').label, 'Date');
 });

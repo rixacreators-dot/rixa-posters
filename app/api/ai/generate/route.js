@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { requireApiAuth } from '@/lib/auth-guards';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { resolveDimensions } from '@/lib/poster/dimensions';
+import { resolveBrandingWithDefaults } from '@/lib/poster/branding-defaults';
 import { generatePosterDesign, composeRichPoster } from '@/lib/ai/poster-generator';
 import { buildAssetUrlMap, designSpecToFabricJson } from '@/lib/poster/fabric-converter';
 
@@ -91,6 +92,7 @@ export async function POST(request) {
     }
 
     const dimensions = resolveDimensions(input.dimensions);
+    const resolvedBranding = resolveBrandingWithDefaults(branding);
     const common = {
       school,
       department,
@@ -98,24 +100,28 @@ export async function POST(request) {
       purpose,
       details: input.detailsData,
       assets,
-      branding,
+      branding: resolvedBranding,
       dimensions,
-      preferences: input.designPreferences,
+      preferences: { ...(input.designPreferences || {}), colorDirection: 'auto' },
       regenerateSeed: input.regenerateSeed,
       preferredProvider: input.preferredProvider || null,
     };
 
     let generationResult;
     let canvasJson;
-    if (process.env.POSTER_COMPOSER === 'legacy') {
-      const legacy = await generatePosterDesign({ ...common, previousInstructions: input.previousInstructions });
-      const assetUrlMap = buildAssetUrlMap({ assets, branding, department });
-      canvasJson = designSpecToFabricJson({ design: legacy.design, dimensions, assetUrlMap });
-      generationResult = { ...legacy, headline: legacy.design.metadata?.headline, summary: legacy.design.metadata?.summary };
-    } else {
+    if (process.env.POSTER_COMPOSER === 'deterministic') {
       const rich = await composeRichPoster(common);
       canvasJson = rich.canvasJson;
-      generationResult = { ...rich, summary: 'Layered composer design with exact text, logos and photos' };
+      generationResult = { ...rich, summary: 'Deterministic composer layout' };
+    } else {
+      const aiGen = await generatePosterDesign({ ...common, previousInstructions: input.previousInstructions });
+      const assetUrlMap = buildAssetUrlMap({ assets, branding: resolvedBranding, department });
+      canvasJson = designSpecToFabricJson({ design: aiGen.design, dimensions, assetUrlMap });
+      generationResult = {
+        ...aiGen,
+        headline: aiGen.design.metadata?.headline,
+        summary: aiGen.design.metadata?.summary,
+      };
     }
 
     const resolvedTitle =
