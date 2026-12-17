@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, CheckCircle2, Eye, EyeOff, FileCheck2, Inbox, LogIn, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, LogIn } from 'lucide-react';
 import RixaLogo from '@/components/RixaLogo';
 import styles from './login.module.css';
 
@@ -59,48 +59,7 @@ export default function LoginClient({ errorCode = '', callbackUrl = '/dashboard'
 
   return (
     <div className={styles.page}>
-      <section className={styles.brandPanel}>
-        <div className={styles.brandGlowOne} />
-        <div className={styles.brandGlowTwo} />
-
-        <div className={styles.brandTop}>
-          <RixaLogo size={42} dark subtitle="Poster Request & Delivery Portal" />
-        </div>
-
-        <div className={styles.brandHero}>
-          <div className={styles.pill}>
-            <ShieldCheck size={14} color="#5CD0FA" />
-            Institutional Poster Request Desk
-          </div>
-          <h1 className={styles.heroTitle}>
-            Simple, coordinated poster requests for every college department.
-          </h1>
-          <p className={styles.heroSubtitle}>
-            Submit event, achievement, and announcement requirements directly to the RIXA design
-            team. Track design progress, share assets securely, and download completed posters from
-            one unified portal.
-          </p>
-
-          <div className={styles.featureList}>
-            <div className={styles.featureItem}>
-              <Inbox size={18} color="#5CD0FA" />
-              <span>Direct submission for Staff, HODs, and Deans with zero approval bottlenecks</span>
-            </div>
-            <div className={styles.featureItem}>
-              <CheckCircle2 size={18} color="#F36C21" />
-              <span>Clear status tracking, designer communication, and revision history</span>
-            </div>
-            <div className={styles.featureItem}>
-              <FileCheck2 size={18} color="#8DBB2B" />
-              <span>Secure delivery of final PNG, JPG, and print-ready PDF posters</span>
-            </div>
-          </div>
-        </div>
-
-        <div className={styles.brandFooter}>
-          RIXA Posters • Institutional Design Service Portal
-        </div>
-      </section>
+      <section className={styles.brandPanel} aria-hidden="true" />
 
       <section className={styles.formPanel}>
         <div className={styles.card}>
