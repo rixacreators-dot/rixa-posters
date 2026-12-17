@@ -2,40 +2,40 @@
   min-height: 100vh;
   display: grid;
   grid-template-columns: 52% 48%;
-  background:
-    radial-gradient(at 80% 10%, rgba(21, 155, 208, 0.12) 0px, transparent 50%),
-    radial-gradient(at 90% 90%, rgba(243, 108, 33, 0.1) 0px, transparent 48%),
-    linear-gradient(180deg, #ECF5FC 0%, #F4F8FC 100%);
-}
-
-.brandPanel {
-  position: relative;
-  min-height: 100vh;
   background-color: #07192E;
   background-image:
-    linear-gradient(135deg, rgba(7, 25, 46, 0.14) 0%, rgba(14, 55, 93, 0.08) 100%),
+    linear-gradient(
+      90deg,
+      rgba(6, 18, 34, 0.04) 0%,
+      rgba(6, 18, 34, 0.14) 55%,
+      rgba(6, 18, 34, 0.28) 100%
+    ),
     url('/images/login-workspace.jpg');
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  overflow: hidden;
+}
+
+.brandPanel {
+  min-height: 100vh;
+  pointer-events: none;
 }
 
 .formPanel {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 32px 24px;
+  padding: 32px 40px;
 }
 
 .card {
   width: 100%;
-  max-width: 450px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(210, 224, 240, 0.95);
+  max-width: 440px;
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.85);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-lg);
-  padding: 40px 36px;
+  box-shadow: 0 24px 60px rgba(4, 14, 28, 0.45);
+  padding: 38px 34px;
   position: relative;
   overflow: hidden;
 }
@@ -50,11 +50,11 @@
 }
 
 .cardHeader {
-  margin-bottom: 28px;
+  margin-bottom: 26px;
 }
 
 .cardTitle {
-  margin: 20px 0 6px 0;
+  margin: 18px 0 6px 0;
   font-size: 24px;
   font-weight: 800;
   color: var(--text-primary);
@@ -113,8 +113,8 @@
 }
 
 .rolesNote {
-  margin-top: 24px;
-  padding-top: 18px;
+  margin-top: 22px;
+  padding-top: 16px;
   border-top: 1px solid var(--border-color);
   display: flex;
   flex-wrap: wrap;
@@ -130,5 +130,8 @@
   }
   .brandPanel {
     display: none;
+  }
+  .formPanel {
+    padding: 24px 16px;
   }
 }
